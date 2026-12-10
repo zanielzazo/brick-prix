@@ -520,6 +520,7 @@ const TRACKS = {
     heightKeys: [['B', -130, 30]],
     drs: [{ det: ['A', -90], from: ['A', 60], to: ['B', -20] }],
     drsText: 'cross the detection line in Turn 15',
+    hot: ['15', -150],                                     // hot lap: 150 m before Curva Galp
     theme: { sky: '#a9cbea', fog: '#bdd5ea', fogNear: 500, fogFar: 2600, hemiGround: '#6c6a3c', grass: ['#4a7d37', '#51853c'], outerNear: '#6f8a45', outerFar: '#a39a62', ground: '#8f8c5a', trees: 'pine', treeCount: 1100 },
   },
   spa: {
@@ -530,6 +531,7 @@ const TRACKS = {
     heightKeys: [['kemB', -200, 58], ['mainA', 0, 28]],
     drs: [{ det: ['mainA', -170], from: ['mainA', 40], to: ['mainB', -40] }, { det: ['kemD', 40], from: ['kemA', 80], to: ['kemB', -30] }],
     drsText: 'cross a detection line (before the Bus Stop, or after La Source)',
+    hot: ['17', 30],                                       // hot lap: out of Blanchimont, on the run to the Bus Stop
     theme: { sky: '#9fb3c6', fog: '#b3bfca', fogNear: 380, fogFar: 2300, hemiGround: '#3d4f2a', grass: ['#3f7733', '#467f38'], outerNear: '#4c6b34', outerFar: '#5d7a3f', ground: '#4f6a3a', trees: 'spruce', treeCount: 3600 },
   },
   monza: {
@@ -538,7 +540,8 @@ const TRACKS = {
     labels: cornerLabels(MONZA_DATA.meta.labels, MONZA_CORNERS), heightKeys: [],
     drs: [{ det: ['parabA', -40], from: ['mainA', 80], to: ['mainB', -40] }, { det: ['lesmo2A', 0], from: ['backA', 60], to: ['vialA', -50] }],
     drsText: 'cross a detection line (before the Parabolica, or at Lesmo 2)',
-    theme: { sky: '#a8cdee', fog: '#c3d8ea', fogNear: 500, fogFar: 2600, hemiGround: '#4d5e33', grass: ['#4c8138', '#548a3e'], outerNear: '#55783a', outerFar: '#6b8442', ground: '#5f7a3c', trees: 'broadleaf', treeCount: 2600, hills: 5, bumps: 0.4 },
+    hot: ['11', -200],                                     // hot lap: 200 m before the Parabolica
+    theme: { sky: '#a8cdee', fog: '#c3d8ea', fogNear: 500, fogFar: 2600, hemiGround: '#4d5e33', grass: ['#4c8138', '#548a3e'], outerNear: '#55783a', outerFar: '#6b8442', ground: '#5f7a3c', trees: 'broadleaf', treeCount: 2600, hills: 5, bumps: 0.4, kerb: ['#009246', '#f4f4f4', '#ce2b37'] },
   },
   rbr: {
     id: 'rbr', title: 'RED BULL RING', full: 'Red Bull Ring', place: 'Spielberg, Austria', km: '4.32 km', turns: 10, recordKey: 'record.rbr',
@@ -546,6 +549,7 @@ const TRACKS = {
     labels: cornerLabels(RBR_DATA.meta.labels, RBR_CORNERS), heightKeys: [['climbA', 350, 42], ['t34A', 350, 54]],
     drs: [{ det: ['rindtA', 0], from: ['mainA', 60], to: ['mainB', -30] }, { det: ['t1B', 10], from: ['climbA', 80], to: ['climbB', -60] }, { det: ['remusA', 0], from: ['t34A', 60], to: ['t34B', -60] }],
     drsText: 'cross a detection line (Rindt, Turn 1 exit or Remus)',
+    hot: ['10', -200],                                     // hot lap: 200 m before Red Bull Mobile
     theme: { sky: '#8fc2f0', fog: '#b9d3ea', fogNear: 600, fogFar: 3000, hemiGround: '#3f5a2c', grass: ['#4b8a36', '#55943c'], outerNear: '#4f7b35', outerFar: '#5d7f3c', ground: '#4a6a34', trees: 'spruce', treeCount: 2600, hills: 90, bumps: 3, margin: 700 },
   },
   silverstone: {
@@ -554,6 +558,7 @@ const TRACKS = {
     labels: cornerLabels(SIL_DATA.meta.labels, SIL_CORNERS), heightKeys: [],
     drs: [{ det: ['villA', 0], from: ['wellA', 60], to: ['wellB', -40] }, { det: ['maggA', 0], from: ['hangA', 60], to: ['hangB', -40] }],
     drsText: 'cross a detection line (before Village, or at Maggotts)',
+    hot: ['15', 170],                                      // hot lap: on the straight after Vale, pointing down the road
     theme: { sky: '#aab9c7', fog: '#bcc6cf', fogNear: 400, fogFar: 2400, hemiGround: '#4b5a33', grass: ['#4a8237', '#528a3d'], outerNear: '#5d8040', outerFar: '#8a8f55', ground: '#6f8048', trees: 'broadleaf', treeCount: 900, hills: 4, bumps: 0.3 },
   },
   monaco: {
@@ -568,6 +573,7 @@ const TRACKS = {
     tunnel: [1455, 1861],                                   // metres from the line: just after Portier to the exit before the chicane
     sea: { from: 1460, to: 2905, off: 20, far: [[-120, 3000], [3000, 3000], [3000, -2500], [1200, -1300]] },   // water on the left from the tunnel round the harbour
     drsText: 'cross the detection line at the Swimming Pool exit',
+    hot: ['17', -45, 0.55],                                // hot lap: rolling slowly into La Rascasse
     walls: true, monaco: true, dims: { half: 5.2, kerb: 6.0, runoff: 6.6, wall: 7.4, sp: 2 },   // barriers right at the edge of the road, all the way round
     theme: { sky: '#8ec6f2', fog: '#c2dcf0', fogNear: 450, fogFar: 2600, hemiGround: '#6b6a55', grass: ['#9a978e', '#a19e95'], outerNear: '#a8977a', outerFar: '#5e7c4a', ground: '#5e7c4a',
       trees: 'broadleaf', treeCount: 260, hills: 150, bumps: 0, margin: 700, tyres: ['#b9bdc3', '#c6c9ce', '#b9bdc3'], kerb: ['#f4f4f4', '#d61f26'] },
@@ -1166,7 +1172,12 @@ const AU = {
       const hiss = gain(0.35, sqF); noiseSrc().connect(hiss);
       // run-off / grass: low gravel rumble
       const rg = gain(0, p), rlp = filt('lowpass', 260, 0.7, rg); noiseSrc().connect(rlp);
-      return { o1, o2, f, out, turbo, tg, kOut, kLp, k1, k2, gate, sg, s1, s2, rg, p, popT: 0 };
+      // kerb: the brrrrr of the tyres hammering over the stripes – a low buzz plus thuds gated at the stripe rate
+      const kbG = gain(0, p), kbLp = filt('lowpass', 420, 1.4, kbG), kbW = shaper(3); kbW.connect(kbLp);
+      const kb = osc('square', 40), kbS = gain(0.5, kbW); kb.connect(kbS);
+      const kbN = gain(0.5, kbW), kbBp = filt('bandpass', 260, 1.2, kbN); noiseSrc().connect(kbBp);
+      const kbGate = gain(0.5); kb.connect(kbGate); kbGate.connect(kbN.gain);
+      return { o1, o2, f, out, turbo, tg, kOut, kLp, k1, k2, gate, sg, s1, s2, rg, kbG, kb, p, popT: 0 };
     });
     // crowd: a murmur that rises near the grandstands, and cheers at the start, the finish and records
     this.crowd = gain(0, this.master);
@@ -1187,7 +1198,7 @@ const AU = {
     const t = this.ctx.currentTime, kart = !!(TRACK && TRACK.kart);
     this.engines.forEach((e, i) => {
       const c = cars[i];
-      if (!c || !active) { for (const g of [e.out, e.kOut, e.sg, e.rg]) g.gain.setTargetAtTime(0, t, 0.08); return; }
+      if (!c || !active) { for (const g of [e.out, e.kOut, e.sg, e.rg, e.kbG]) g.gain.setTargetAtTime(0, t, 0.08); return; }
       const sp = Math.abs(c.vf);
       if (kart) {
         const f = c.rpm / 60 * 1.35;          // two-stroke: one bang per revolution
@@ -1209,6 +1220,8 @@ const AU = {
       e.s1.frequency.setTargetAtTime((kart ? 1350 : 1150) + wv, t, 0.03); e.s2.frequency.setTargetAtTime((kart ? 1560 : 1330) - wv, t, 0.03);
       e.sg.gain.setTargetAtTime(sq * 0.07, t, 0.04);
       e.rg.gain.setTargetAtTime(onTarmac || c.air ? 0 : clamp(sp / 40, 0, 1) * 0.22, t, 0.06);
+      e.kb.frequency.setTargetAtTime(clamp(sp / (kart ? 0.9 : 1.6), 14, 95), t, 0.03);     // one thud per stripe
+      e.kbG.gain.setTargetAtTime(c.onKerb && sp > 3 ? (kart ? 0.16 : 0.22) * clamp(sp / 25, 0.3, 1) : 0, t, 0.025);
     });
     this.world(cars[0], active);
   },
@@ -1983,7 +1996,9 @@ function placeHot(c) {
     for (let d = 0; d < 80 && Math.abs(T.K[i]) > 0.02; d++) i = (i + 1) % T.N;
     s0 = T.S[i] + 1;
   }
-  const p = sToPoint(s0, 0), v = (T.vProf ? T.vProf[p.i] : 40) * 0.95;
+  const at = TRACK.hot && T.labels.find(l => l.ref === TRACK.hot[0]);
+  if (at) s0 = T.S[at.i] + TRACK.hot[1];   // hand-placed: metres from a corner (negative = before it)
+  const p = sToPoint(s0, 0), v = (T.vProf ? T.vProf[p.i] : 40) * 0.95 * (TRACK.hot?.[2] ?? 1);
   c.x = p.x; c.y = p.y; c.h = p.h; c.ti = p.i; c.s = s0; c.prog = s0 - T.L; c.alt = p.alt; c.nextInv = false; c.lastOff = null;
   c.vx = Math.cos(p.h) * v; c.vy = Math.sin(p.h) * v; c.vf = v;
   while (c.gear < VEH.gears.length && v > VEH.gears[c.gear - 1] * 0.97) c.gear++;
@@ -2422,6 +2437,8 @@ function physics(c, inp, dt, locked) {
   const dn = near ? near.d : WALL;
   const surf = dn < HALF_W ? SURF.track : dn < KERB ? SURF.kerb : dn < RUNOFF ? SURF.runoff : SURF.grass;
   c.surf = surf;
+  const hw = TRACK.kart ? 0.6 : 0.95;                  // a wheel on a painted kerb (for the rumble sound)
+  c.onKerb = !!(near && T.kerb[near.j] && dn + hw > HALF_W && dn - hw < KERB && !c.air);
 
   if (inp.analog) c.steer += (inp.steer - c.steer) * Math.min(1, dt * 16);
   else {
@@ -3011,7 +3028,8 @@ function buildGfx() {
       for (const side of [-1, 1]) {
         const base = pos.length / 3;
         for (const [q, o] of [[i, HALF_W - 0.05], [i, KERB], [j, HALF_W - 0.05], [j, KERB]]) pos.push(X[q] + NX[q] * o * side, HT[q] + 0.07, Y[q] + NY[q] * o * side);
-        for (let k = 0; k < 4; k++) colorArr(col, (th.kerb || ['#f4f4f4', '#d61f26'])[i % 2]);
+        const kc = th.kerb || ['#f4f4f4', '#d61f26'];      // stripes cycle through the colours (Monza: the tricolore)
+        for (let k = 0; k < 4; k++) colorArr(col, kc[i % kc.length]);
         idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
       }
     }
@@ -5689,7 +5707,7 @@ function showRecords() {
   };
   const menuNow = state === 'menu';
   let boardRows = null;
-  document.getElementById('recBody').innerHTML = board('f1');
+  document.getElementById('recBody').innerHTML = board('f1') + (recTab !== 'daily' ? recHistory(recTab) : '');
   if (boardRows) {
     const { rows, tr, hh, dly } = boardRows;
     document.querySelectorAll('#recBody [data-race], #recBody [data-watch], #recBody [data-cmp]').forEach(b => {
@@ -5705,6 +5723,55 @@ function showRecords() {
     if ($b('cmpWatch')) { $b('cmpWatch').onclick = e => watchGhost(tr, hh, names(), e.target); $b('cmpTel').onclick = e => compareTel(tr, hh, names(), e.target); $b('cmpClr').onclick = () => { cmpSel = []; cmpSel.tab = recTab; showRecords(); }; }
   }
   show('recordsOv', true);
+}
+// How the track record fell: a step line through every new record (online laps; Claude's standing lap counts
+// from the first one), the other uploaded personal bests as faint dots. One slot per uploaded lap, in order
+// (on a real time axis a busy first evening squashes everything), with the dates underneath. Faster is higher.
+function recHistory(id) {
+  const laps = online.rows.filter(r => r.track === id && r.handling === 'f1' && !staleStunt(r))
+    .map(r => ({ t: r.lap_ms / 1000, name: r.name, at: Date.parse(r.created_at) })).filter(l => isFinite(l.at)).sort((a, b) => a.at - b.at);
+  if (!laps.length) return '';
+  const seed = SEED_RECORDS[id] && SEED_RECORDS[id].f1 && !laps.some(l => nameKey(l.name) === 'claude') && SEED_RECORDS[id].f1;   // (unless Claude's lap is online itself)
+  if (seed) laps.unshift({ t: seed, name: 'Claude', at: laps[0].at - 1, seed: true });
+  const steps = []; let best = Infinity;
+  for (const l of laps) if (l.t < best - 1e-6) { best = l.t; steps.push(l); }
+  const W = 700, H = 230, L = 58, R = 14, TP = 16, B = 26;
+  const n1 = Math.max(1, laps.length - 1);
+  const pad = Math.max((steps[0].t - best) * 0.14, 0.2), lo = best - pad, hi = steps[0].t + pad;
+  const X = k => L + 6 + k / n1 * (W - L - R - 12), Y = t => TP + (t - lo) / (hi - lo) * (H - TP - B);
+  const f1 = n => n.toFixed(1), tShort = t => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
+  const day = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const tip = l => `<title>${esc(l.name)} · ${fmt(l.t)} · ${l.seed ? 'standing record' : day(l.at)}</title>`;
+  let g = '';
+  for (let k = 0; k <= 3; k++) {                                   // lap-time grid
+    const t = lo + (hi - lo) * k / 3, y = f1(Y(t));
+    g += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="rgba(255,255,255,.08)"/><text x="${L - 6}" y="${y}" dy="4" text-anchor="end">${tShort(t)}</text>`;
+  }
+  let lastX = -99, lastDay = '';
+  laps.forEach((l, k) => {                                          // the date where a new day's laps start
+    const dd = day(l.at), x = X(k);
+    if (l.seed || dd === lastDay) return;
+    lastDay = dd;
+    if (x - lastX < 52) return;
+    lastX = x;
+    g += `<line x1="${f1(x)}" x2="${f1(x)}" y1="${TP}" y2="${H - B}" stroke="rgba(255,255,255,.06)"/><text x="${f1(x)}" y="${H - 8}" text-anchor="middle">${dd}</text>`;
+  });
+  laps.forEach((l, k) => { if (!steps.includes(l) && l.t <= hi)    // the other personal bests
+    g += `<circle cx="${f1(X(k))}" cy="${f1(Y(l.t))}" r="2.6" fill="#9aa1ab" opacity=".5">${tip(l)}</circle>`; });
+  const xs = steps.map(st => X(laps.indexOf(st)));
+  let path = `M${f1(xs[0])} ${f1(Y(steps[0].t))}`;
+  steps.slice(1).forEach((st, k) => { path += `H${f1(xs[k + 1])}V${f1(Y(st.t))}`; });
+  path += `H${f1(X(laps.length - 1))}`;
+  g += `<path d="${path}" fill="none" stroke="#ffc83d" stroke-width="2.2" stroke-linejoin="round"/>`;
+  steps.forEach((s, k) => {                                         // record dots; a name where there's room for it
+    const x = xs[k], y = Y(s.t), last = k === steps.length - 1, lab = last ? `${s.name} ${fmt(s.t)}` : s.name;
+    const room = last || xs[k + 1] - x > lab.length * 6.6 + 10;
+    g += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${last ? 5 : 4}" fill="#ffc83d" stroke="#0b0d10" stroke-width="1.5">${tip(s)}</circle>`;
+    if (room) { const end = x + lab.length * 6.6 > W - R, under = last && end && k > 0; g += `<text x="${f1(end ? x - 7 : x + 7)}" y="${f1(under ? y + 17 : y - 8)}" text-anchor="${end ? 'end' : 'start'}" fill="${last ? '#ffc83d' : '#f1f2f4'}" font-weight="${last ? 700 : 400}">${esc(lab)}</text>`; }
+  });
+  const n = steps.length - 1;                                       // (the first point is the record to beat)
+  return `<div style="grid-column:1/-1"><div class="sub" style="margin-top:4px">📈 <b style="color:#fff">Record history</b> – ${n ? `beaten ${n} time${n > 1 ? 's' : ''}` : 'not beaten yet'} since ${day(laps[seed ? 1 : 0].at)}. Faster is higher; grey dots are other personal bests, in the order they were set.</div>` +
+    `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;margin-top:8px;font:11px system-ui,sans-serif;fill:#9aa1ab">${g}</svg></div>`;
 }
 
 // ---------------------------------------------------------------- battle arena (Chaos items, 3 balloons each)
