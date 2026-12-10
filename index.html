@@ -140,6 +140,9 @@
   .podium { display:flex; align-items:flex-end; justify-content:center; gap:10px; margin-top:14px; }
   .podium div { width:150px; text-align:center; border-radius:8px 8px 0 0; padding:8px 6px; color:#fff; font-weight:800; font-style:italic; }
   .podium small { display:block; font-weight:600; font-style:normal; opacity:.9; margin-top:2px; }
+  .recHist > summary { list-style:none; }  .recHist > summary::-webkit-details-marker { display:none; }
+  .recHist > summary::before { content:'▸ '; color:#fff; }  .recHist[open] > summary::before { content:'▾ '; }
+  .recHist:not([open]) .rhMore { display:none; }
   @media (max-width:760px) { .resgrid.cup { grid-template-columns:1fr; } }
   @media (max-width:640px) { .players { grid-template-columns:1fr; } h1 { font-size:34px; } }
 </style>
@@ -5727,6 +5730,7 @@ function showRecords() {
 // How the track record fell: a step line through every new record (online laps; Claude's standing lap counts
 // from the first one), the other uploaded personal bests as faint dots. One slot per uploaded lap, in order
 // (on a real time axis a busy first evening squashes everything), with the dates underneath. Faster is higher.
+let recHistOpen = false;                                            // the chart starts folded; stays as you left it while the menu is up
 function recHistory(id) {
   const laps = online.rows.filter(r => r.track === id && r.handling === 'f1' && !staleStunt(r))
     .map(r => ({ t: r.lap_ms / 1000, name: r.name, at: Date.parse(r.created_at) })).filter(l => isFinite(l.at)).sort((a, b) => a.at - b.at);
@@ -5770,8 +5774,8 @@ function recHistory(id) {
     if (room) { const end = x + lab.length * 6.6 > W - R, under = last && end && k > 0; g += `<text x="${f1(end ? x - 7 : x + 7)}" y="${f1(under ? y + 17 : y - 8)}" text-anchor="${end ? 'end' : 'start'}" fill="${last ? '#ffc83d' : '#f1f2f4'}" font-weight="${last ? 700 : 400}">${esc(lab)}</text>`; }
   });
   const n = steps.length - 1;                                       // (the first point is the record to beat)
-  return `<div style="grid-column:1/-1"><div class="sub" style="margin-top:4px">📈 <b style="color:#fff">Record history</b> – ${n ? `beaten ${n} time${n > 1 ? 's' : ''}` : 'not beaten yet'} since ${day(laps[seed ? 1 : 0].at)}. Faster is higher; grey dots are other personal bests, in the order they were set.</div>` +
-    `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;margin-top:8px;font:11px system-ui,sans-serif;fill:#9aa1ab">${g}</svg></div>`;
+  return `<details class="recHist" style="grid-column:1/-1"${recHistOpen ? ' open' : ''} ontoggle="recHistOpen=this.open"><summary class="sub" style="margin-top:4px;cursor:pointer;user-select:none">📈 <b style="color:#fff">Record history</b> – ${n ? `beaten ${n} time${n > 1 ? 's' : ''}` : 'not beaten yet'} since ${day(laps[seed ? 1 : 0].at)}<span class="rhMore">. Faster is higher; grey dots are other personal bests, in the order they were set.</span></summary>` +
+    `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;margin-top:8px;font:11px system-ui,sans-serif;fill:#9aa1ab">${g}</svg></details>`;
 }
 
 // ---------------------------------------------------------------- battle arena (Chaos items, 3 balloons each)
