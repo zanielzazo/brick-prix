@@ -51,6 +51,9 @@
   @media (orientation:portrait) { body.touch.racing #rotateHint { display:flex; } }
   #recordsOv { align-items:flex-start; overflow-y:auto; }   /* top-pinned, so the track tabs don't move between tracks */
   #recordsOv .panel { margin-top:4vh; max-height:calc(100% - 4vh); scrollbar-gutter:stable; }   /* room for the scrollbar kept, so a long tab doesn't re-wrap the track tabs */
+  /* slim dark scrollbars on the menus instead of the default grey Windows ones */
+  .panel, .overlay { scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.2) transparent; }
+  .panel:hover, .overlay:hover { scrollbar-color:rgba(255,255,255,.34) transparent; }
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; width:min(860px,100%);
     max-height:100%; overflow:auto; box-shadow:0 30px 80px rgba(0,0,0,.6); }
   .checker { height:10px; border-radius:14px 14px 0 0;
@@ -5686,7 +5689,11 @@ function showRecords() {
   const tabs = document.getElementById('recTabs');
   tabs.innerHTML = '';
   { const b = document.createElement('button'); b.textContent = '📅 Today'; if (recTab === 'daily') b.className = 'sel'; b.onclick = () => { recTab = 'daily'; showRecords(); }; tabs.appendChild(b); }
+  let karts = false;
   for (const id of TRACK_ORDER) {
+    if (TRACKS[id].kart && !karts) {                                // kart (and stunt) tracks always start the second row
+      karts = true; const br = document.createElement('span'); br.style.cssText = 'flex-basis:100%;height:0'; tabs.appendChild(br);
+    }
     const b = document.createElement('button'); b.textContent = TRACK_SHORT[id] || TRACKS[id].title;
     if (id === recTab) b.className = 'sel';
     b.onclick = () => { recTab = id; showRecords(); };
