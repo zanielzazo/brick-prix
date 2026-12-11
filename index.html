@@ -2093,22 +2093,24 @@ function placeHot(c) {
     for (let d = 0; d < 80 && Math.abs(T.K[i]) > 0.02; d++) i = (i + 1) % T.N;
     s0 = T.S[i] + 1;
   }
-  let hotFull = false;
-  if (TRACK.hotLine) {         // reversed circuits: a run-up into the corner before the final straight, so you drive that corner and the whole
-    let d = 0;                 // straight yourself and the first lap is as quick as a flying one (no free carry-over speed from further back)
+  let hotV = null;
+  if (TRACK.hotLine) {         // reversed circuits: rolling slowly into the last corner, a little before it (like the hot lap at Monaco),
+    let d = 0;                 // so you take that corner and the whole final straight yourself – lap 1 is as quick as a flying lap
     while (d < 2500 && Math.abs(T.K[sToPoint(-d, 0).i]) < 0.006) d += 2;
     const exitS = T.L - d;
     const z = T.zones.filter(z => T.S[z.b] <= exitS + 5 && T.S[z.b] > exitS - 700).sort((p, q) => T.S[q.b] - T.S[p.b])[0];
-    if (z) {                   // start just out of the bend before it, so you drive the whole straight into that corner (and arrive no
-      let back = 0;            // faster than on a flying lap), then the corner and the final straight
-      while (back < 1200 && Math.abs(T.K[sToPoint(T.S[z.a] - back - 2, 0).i]) < 0.006) back += 2;
-      s0 = T.S[z.a] - Math.max(back - 10, 40);
-    } else { s0 = exitS + 10; hotFull = true; }   // no real braking for it: just out of it at full speed
+    if (z && T.L - T.S[z.b] < 700 * KS) { s0 = T.S[z.b] - 90 * KS; hotV = T.vProf[z.b] * 0.95; }   // 90 m before its slowest point, at about that speed
+    else {                     // no braking corner near the line (Algarve: flat-out kinks): just before the last turn, at its speed
+      const lt = T.labels.filter(l => l.ref && T.S[l.i] < T.L - 60 * KS).sort((p, q) => T.S[q.i] - T.S[p.i])[0];
+      s0 = (lt ? T.S[lt.i] : exitS) - 90 * KS; hotV = T.vProf[sToPoint(s0, 0).i] * 0.95;
+    }
   }
   const at = TRACK.hot && T.labels.find(l => l.ref === TRACK.hot[0]);
   if (at) s0 = T.S[at.i] + TRACK.hot[1];   // hand-placed: metres from a corner (negative = before it)
-  const p = sToPoint(s0, 0), v = (T.vProf ? T.vProf[p.i] : 40) * (hotFull ? 1 : 0.95) * (TRACK.hot?.[2] ?? 1);
+  const p = sToPoint(s0, 0), v = hotV ?? (T.vProf ? T.vProf[p.i] : 40) * 0.95 * (TRACK.hot?.[2] ?? 1);
   c.x = p.x; c.y = p.y; c.h = p.h; c.ti = p.i; c.s = s0; c.prog = s0 - T.L; c.alt = p.alt; c.nextInv = false; c.lastOff = null;
+  const sm = ((s0 % T.L) + T.L) % T.L, dz = !isChaos() && !(isDaily() && dailyNow.cond.noDrs) && T.drs.find(z => inZone(sm, z.det, z.from));
+  if (dz) { c.drsZone = dz; c.drsOK = true; c.drsShut = false; }   // starting between a DRS detection line and its zone: armed, as on a flying lap
   c.vx = Math.cos(p.h) * v; c.vy = Math.sin(p.h) * v; c.vf = v;
   while (c.gear < VEH.gears.length && v > VEH.gears[c.gear - 1] * 0.97) c.gear++;
 }
