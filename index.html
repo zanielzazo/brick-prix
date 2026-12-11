@@ -2093,14 +2093,21 @@ function placeHot(c) {
     for (let d = 0; d < 80 && Math.abs(T.K[i]) > 0.02; d++) i = (i + 1) % T.N;
     s0 = T.S[i] + 1;
   }
-  if (TRACK.hotLine) {         // reversed circuits: on the straight into the line, a little after the last corner (300 m out at most)
-    let d = 0;
-    while (d < 900 && Math.abs(T.K[sToPoint(-d, 0).i]) < 0.006) d += 5;
-    s0 = T.L - clamp(d - 40, 100, 300);
+  let hotFull = false;
+  if (TRACK.hotLine) {         // reversed circuits: a run-up into the corner before the final straight, so you drive that corner and the whole
+    let d = 0;                 // straight yourself and the first lap is as quick as a flying one (no free carry-over speed from further back)
+    while (d < 2500 && Math.abs(T.K[sToPoint(-d, 0).i]) < 0.006) d += 2;
+    const exitS = T.L - d;
+    const z = T.zones.filter(z => T.S[z.b] <= exitS + 5 && T.S[z.b] > exitS - 700).sort((p, q) => T.S[q.b] - T.S[p.b])[0];
+    if (z) {                   // start just out of the bend before it, so you drive the whole straight into that corner (and arrive no
+      let back = 0;            // faster than on a flying lap), then the corner and the final straight
+      while (back < 1200 && Math.abs(T.K[sToPoint(T.S[z.a] - back - 2, 0).i]) < 0.006) back += 2;
+      s0 = T.S[z.a] - Math.max(back - 10, 40);
+    } else { s0 = exitS + 10; hotFull = true; }   // no real braking for it: just out of it at full speed
   }
   const at = TRACK.hot && T.labels.find(l => l.ref === TRACK.hot[0]);
   if (at) s0 = T.S[at.i] + TRACK.hot[1];   // hand-placed: metres from a corner (negative = before it)
-  const p = sToPoint(s0, 0), v = (T.vProf ? T.vProf[p.i] : 40) * 0.95 * (TRACK.hot?.[2] ?? 1);
+  const p = sToPoint(s0, 0), v = (T.vProf ? T.vProf[p.i] : 40) * (hotFull ? 1 : 0.95) * (TRACK.hot?.[2] ?? 1);
   c.x = p.x; c.y = p.y; c.h = p.h; c.ti = p.i; c.s = s0; c.prog = s0 - T.L; c.alt = p.alt; c.nextInv = false; c.lastOff = null;
   c.vx = Math.cos(p.h) * v; c.vy = Math.sin(p.h) * v; c.vf = v;
   while (c.gear < VEH.gears.length && v > VEH.gears[c.gear - 1] * 0.97) c.gear++;
