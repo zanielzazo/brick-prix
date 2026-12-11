@@ -2099,11 +2099,19 @@ function placeHot(c) {
     while (d < 2500 && Math.abs(T.K[sToPoint(-d, 0).i]) < 0.006) d += 2;
     const exitS = T.L - d;
     const z = T.zones.filter(z => T.S[z.b] <= exitS + 5 && T.S[z.b] > exitS - 700).sort((p, q) => T.S[q.b] - T.S[p.b])[0];
-    if (z && T.L - T.S[z.b] < 700 * KS) { s0 = T.S[z.b] - 90 * KS; hotV = T.vProf[z.b] * 0.95; }   // 90 m before its slowest point, at about that speed
-    else {                     // no braking corner near the line (Algarve: flat-out kinks): just before the last turn, at its speed
-      const lt = T.labels.filter(l => l.ref && T.S[l.i] < T.L - 60 * KS).sort((p, q) => T.S[q.i] - T.S[p.i])[0];
-      s0 = (lt ? T.S[lt.i] : exitS) - 90 * KS; hotV = T.vProf[sToPoint(s0, 0).i] * 0.95;
+    let sT;                    // the last corner: the slowest point of its braking zone, or (Algarve: flat-out kinks) the last turn
+    if (z && T.L - T.S[z.b] < 700 * KS) sT = T.S[z.b];
+    else { const lt = T.labels.filter(l => l.ref && T.S[l.i] < T.L - 60 * KS).sort((p, q) => T.S[q.i] - T.S[p.i])[0]; sT = lt ? T.S[lt.i] : exitS; }
+    const K = q => Math.abs(T.K[sToPoint(q, 0).i]);
+    let e = sT;                // back to where that corner starts to bend, then onto the straight before it (past one more bend if that
+    for (let n = 0; n < 4; n++) {   // straight is too short) – never start on a curve
+      while (K(e) >= 0.004 && e > sT - 800) e -= 2;
+      let len = 0; while (len < 300 && K(e - len - 2) < 0.004) len += 2;
+      if (len >= 50 || n === 3) { s0 = e - clamp(len - 15, 20, 80); break; }
+      e -= len + 2;
     }
+    let vmin = Infinity; for (let q = s0; q <= sT; q += 4) vmin = Math.min(vmin, T.vProf[sToPoint(q, 0).i]);
+    hotV = vmin * 0.95;        // slow: about the speed of the slowest corner between here and the line
   }
   const at = TRACK.hot && T.labels.find(l => l.ref === TRACK.hot[0]);
   if (at) s0 = T.S[at.i] + TRACK.hot[1];   // hand-placed: metres from a corner (negative = before it)
