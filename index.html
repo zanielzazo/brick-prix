@@ -798,6 +798,17 @@ function roamGrid() {
   };
   for (const r of LIRF.conc) fill(r.map(lirfDec), 1);
   for (const r of LIRF.rw) fill(r.map(lirfDec), 1);
+  {                                              // close the thin grass slivers (up to 8 m) left where two concrete patches meet,
+    const add = [], P = (x, y) => g[y * W + x] === 1;   // so the grip doesn't drop to grass for a moment between them
+    for (let y = 4; y < H - 4; y++) for (let x = 4; x < W - 4; x++) {
+      if (g[y * W + x] !== 0) continue;
+      let hit = false;
+      for (let a = 1; a <= 3 && !hit; a++) for (let b = 1; a + b <= 5 && !hit; b++)
+        hit = (P(x - a, y) && P(x + b, y)) || (P(x, y - a) && P(x, y + b));
+      if (hit) add.push(y * W + x);
+    }
+    for (const k of add) g[k] = 1;
+  }
   for (const [, , ...r] of LIRF.bld) fill(r.map(lirfDec), 2);
   const paths = new Path2D();                    // the paved areas, for the maps
   for (const r of LIRF.conc.concat(LIRF.rw)) for (const P of r.map(lirfDec)) P.forEach(([x, y], k) => k ? paths.lineTo(x, y) : paths.moveTo(x, y));
@@ -4034,7 +4045,7 @@ function buildGfx() {
     const noise = canvasTex(256, 256, (g, w, h) => {
       g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
       const r = mulberry(17);
-      for (let i = 0; i < 7000; i++) { const v = 215 + r() * 40 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); }
+      for (let i = 0; i < 9000; i++) { const v = 228 + r() * 27 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(r() * w, r() * h, 1 + r(), 1 + r()); }   // fine, faint grain
     }, true);
     const withUV = g => {                     // world-space UVs for the concrete noise (one tile every 12 m)
       const p = g.attributes.position, uv = new Float32Array(p.count * 2);
@@ -4042,7 +4053,7 @@ function buildGfx() {
       g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
     };
     // concrete (aprons, taxiways), runways, then the paint
-    mesh(withUV(merge(D.conc.map(r => flat(r, 0.012)), D.conc.map(() => '#a9a69e'))), 2, { map: noise });
+    mesh(withUV(merge(D.conc.map(r => flat(r, 0.012)), D.conc.map(() => '#8e9195'))), 2, { map: noise });   // apron/taxiway concrete: a cool grey, lighter than the runway asphalt
     mesh(withUV(merge(D.rw.map(r => flat(r, 0.02)), D.rw.map(() => '#55595f'))), 1, { map: noise });
     // the paint stays visible on the circuit too: runway 25's centreline, numbers and touchdown marks, the yellow taxi lines
     mesh(merge(D.rwm.map(a => flat([a], 0.15)), D.rwm.map(() => '#f2f2f2')), -4);
