@@ -215,6 +215,7 @@
         <div class="opt">Track <div class="seg" id="trackSeg"></div></div>
         <div class="opt">Karts <div class="seg" id="kartSeg"></div></div>
         <div class="opt">Stunt <div class="seg" id="stuntSeg"></div></div>
+        <div class="opt" id="arenaOpt">Arena <div class="seg" id="arenaSeg"></div></div>
         <div class="opt" id="lapsOpt">Laps <div class="seg" id="lapsSeg"></div></div>
         <div class="opt">Camera <div class="seg" id="camSeg"></div></div>
         <div class="opt" id="cpuOpt">CPU <div class="seg" id="cpuSeg"></div><div class="seg" id="cpuLvlSeg"></div></div>
@@ -247,7 +248,7 @@
         <div><b>DRS</b> – from lap 2, <span id="drsTip">cross the detection line</span> less than 1 s behind and the rear wing opens on the next straight. In single player it opens in every DRS zone.</div>
         <div><b>Slipstream</b> – sit right behind your rival for a tow.</div>
         <div><b>Hot lap</b> (1 player) – rolling start, endless timed laps, live delta, ERS refilled at the line. Leave the track in the last sector and the next lap is deleted too. <kbd>R</kbd> restarts the run. <kbd>T</kbd> shows the lap telemetry.</div>
-        <div><b>🎈 Battle</b> – no track: a round arena where everyone has 3 balloons. Items from the ? boxes pop them – oil, a loose tyre (it bounces off the walls), a brick wall, or ramming someone with your turbo on. Lose all three and you're out; last car with balloons wins (or the most after 3 minutes).</div>
+        <div><b>🎈 Battle</b> – no track: a round arena where everyone has 3 balloons. Items from the ? boxes pop them – oil, a loose tyre (it bounces off the walls), a brick wall, or ramming someone with your turbo on. Lose all three and you're out; last car with balloons wins (or the most after 3 minutes). Or pick the <b>✈ Fiumicino airport</b> arena: the whole airfield to drive round – with CPU 0 it's free roam, no clock.</div>
         <div><b>📅 Daily</b> (1 player) – one track and one condition a day – always a boost: sticky tyres, a rocket engine, party mode, a glitter storm, endless ERS or hyper mode –, the same for everyone, as a hot lap with its own leaderboard: the "📅 Today" tab in Records. A new one every day at 00:00 UTC.</div>
         <div><b>Ghost</b> – in Hot lap, chase a see-through replay of the track record (gold) or your own best lap (blue). It starts at the line; <kbd>G</kbd> switches it.</div>
         <div><b>Track limits</b> – all four wheels past the white line (kerbs are outside it) deletes that lap time. In races: go wide and keep your speed on the kerb or run-off → warning; cut a corner → slow down to give the time back + warning; a real mistake (grass, big moment) isn't punished again. After 3 warnings each one costs +5 s.</div>
@@ -661,6 +662,14 @@ const TRACKS = {
   ks5: stuntDef('ks5', 5, 'Boost Alley', { seed: 232, n: 9, r: 88, sx: 1.5, straight: 55, ramps: 3, pads: 6, ice: 1, hills: 5, author: 32.825 },
     { sky: '#f2b48e', fog: '#f1cdb0', hemiGround: '#6a4a5a', grass: ['#45703a', '#4c783f'], outerNear: '#5a7a42', outerFar: '#9a7a55', ground: '#5f7445' }),
 };
+// Fiumicino airport for 🎈 Battle: the whole airfield to drive round – runways, taxiways, aprons and the grass between
+// (the buildings are solid) – inside an outer wall well beyond the ends of the runways. The circuit is still painted
+// on, and the grid is on runway 25. With no CPU drivers it's free roam (no clock).
+TRACKS.lirfx = Object.assign({}, TRACKS.lirf, {
+  id: 'lirfx', title: 'FIUMICINO AIRPORT', full: 'Roma Fiumicino – the whole airfield', place: 'Free roam · balloon battles', km: '4.4 × 7.4 km', turns: 0, recordKey: 'record.lirfx',
+  arena: true, roam: { box: [-2250, -3650, 2150, 3780] }, walls: false, labels: [], drs: [], drsText: 'no DRS at the airport',
+  theme: Object.assign({}, TRACKS.lirf.theme, { fogFar: 4200, margin: 600 }),
+});
 // ---- Stunt tracks: short generated circuits for time attack, Trackmania-style. Seeded, so everyone gets the same five:
 // a loop of straights and tight corners between walls, then boost pads, big jump ramps, ice or dirt patches, hills,
 // two checkpoints (stuntSurfaces / stuntProps) and medal times to beat. Raced in karts.
@@ -737,9 +746,45 @@ function loadTrackData(id) {
   if (TRACK.tunnel) STATIONS = tunnelStations(STATIONS);
   T.zg = TRACK.stunt ? stuntSurfaces() : null;            // stunt: grip of the ice / dirt patches, per sample
   T.boards = brakeBoards();
-  if (TRACK.kart || TRACK.stunt) T.boards = [];          // no 150/100/50 boards on a 600 m kart track (or a stunt track)
+  if (TRACK.kart || TRACK.stunt || TRACK.roam) T.boards = [];
+  T.roam = TRACK.roam ? roamGrid() : null;          // no 150/100/50 boards on a 600 m kart track (or a stunt track)
   if (TRACK.stunt) stuntProps();
 }
+// Free roam (Fiumicino airport): a 2 m grid over the whole airfield – 0 grass, 1 paved, 2 solid (a building, or outside the wall)
+function roamGrid() {
+  const [x0, y0, x1, y1] = TRACK.roam.box, C = 2, W = Math.ceil((x1 - x0) / C), H = Math.ceil((y1 - y0) / C), g = new Uint8Array(W * H);
+  const fill = (rings, v) => {                   // scanline fill, even-odd (so the holes stay out)
+    const rows = new Map();
+    for (const P of rings) for (let k = 0; k < P.length; k++) {
+      const [ax, ay] = P[k], [bx, by] = P[(k + 1) % P.length];
+      if (ay === by) continue;
+      const lo = Math.min(ay, by), hi = Math.max(ay, by);
+      for (let r = Math.max(0, Math.ceil((lo - y0) / C - 0.5)); r < H; r++) {
+        const y = y0 + (r + 0.5) * C; if (y >= hi) break;
+        let a = rows.get(r); if (!a) rows.set(r, a = []); a.push(ax + (bx - ax) * (y - ay) / (by - ay));
+      }
+    }
+    for (const [r, xs] of rows) {
+      xs.sort((a, b) => a - b);
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const c0 = Math.max(0, Math.ceil((xs[k] - x0) / C - 0.5)), c1 = Math.min(W - 1, Math.floor((xs[k + 1] - x0) / C - 0.5));
+        if (c1 >= c0) g.fill(v, r * W + c0, r * W + c1 + 1);
+      }
+    }
+  };
+  for (const r of LIRF.conc) fill(r.map(lirfDec), 1);
+  for (const r of LIRF.rw) fill(r.map(lirfDec), 1);
+  for (const [, , ...r] of LIRF.bld) fill(r.map(lirfDec), 2);
+  const paths = new Path2D();                    // the paved areas, for the maps
+  for (const r of LIRF.conc.concat(LIRF.rw)) for (const P of r.map(lirfDec)) P.forEach(([x, y], k) => k ? paths.lineTo(x, y) : paths.moveTo(x, y));
+  return { x0, y0, C, W, H, g, paths };
+}
+function roamCell(x, y) {
+  const R = T.roam, c = Math.floor((x - R.x0) / R.C), r = Math.floor((y - R.y0) / R.C);
+  return c < 0 || r < 0 || c >= R.W || r >= R.H ? 2 : R.g[r * R.W + c];
+}
+// the map's extent: the airfield's outer wall in free roam, else the circuit
+const mapBox = () => TRACK.roam ? { minX: TRACK.roam.box[0], minY: TRACK.roam.box[1], maxX: TRACK.roam.box[2], maxY: TRACK.roam.box[3] } : T;
 // Kart track: sections run close side by side, so the barrier on each side sits where the nearest
 // centreline would switch to another part of the track (or at WALL), measured sample by sample.
 // point in polygon (even-odd)
@@ -1023,10 +1068,10 @@ const crossed = (s0, s1, p) => {
 
 // ---------------------------------------------------------------- terrain heights
 function buildTerrainHeights() {
-  const th = TRACK.theme, M = th.margin || 380;
-  const ST = Math.max(6, Math.round(Math.sqrt((T.maxX - T.minX + 2 * M) * (T.maxY - T.minY + 2 * M) / 90000)));
-  const x0 = T.minX - M, z0 = T.minY - M;
-  const nx = Math.ceil((T.maxX - T.minX + 2 * M) / ST) + 1, nz = Math.ceil((T.maxY - T.minY + 2 * M) / ST) + 1;
+  const th = TRACK.theme, M = th.margin || 380, B = mapBox();
+  const ST = Math.max(6, Math.round(Math.sqrt((B.maxX - B.minX + 2 * M) * (B.maxY - B.minY + 2 * M) / 90000)));
+  const x0 = B.minX - M, z0 = B.minY - M;
+  const nx = Math.ceil((B.maxX - B.minX + 2 * M) / ST) + 1, nz = Math.ceil((B.maxY - B.minY + 2 * M) / ST) + 1;
   const H = new Float32Array(nx * nz), zone = new Uint8Array(nx * nz), far = new Float32Array(nx * nz);
   const sub = [], subStep = Math.max(6, Math.ceil(T.N / 420)); for (let i = 0; i < T.N; i += subStep) sub.push(i);
   const flat = (th.hills ?? 22) === 0 && (th.bumps ?? 1) === 0 && T.HT.every(v => v === T.HT[0]);     // a dead-flat track on flat ground (Fiumicino)
@@ -1388,7 +1433,7 @@ const cfg = {
   laps: store.get('laps', 3), cam: (v => v === 'chase' ? 'rear' : v)(store.get('cam3d', 'onboard')),   // old 'chase' setting → rear cam
   players: store.get('players', 2), mode: store.get('mode', 'race'), cpu: store.get('cpu', 3), cpuLevel: store.get('cpuLevel', 'medium'), handling: 'f1',   // the only handling (Arcade was removed); still the key for records and ghosts
   ghost: (v => v === true ? 'record' : v === false ? 'off' : v)(store.get('ghost', 'record')),   // old on/off setting → record/off
-  names: store.get('names', ['Player 1', 'Player 2']), colors: store.get('colors', [0, 3]), cup: store.get('cup', false),
+  names: store.get('names', ['Player 1', 'Player 2']), colors: store.get('colors', [0, 3]), cup: store.get('cup', false), arena: store.get('arena', 'arena'),
 };
 let record = null;
 
@@ -1904,6 +1949,7 @@ function chaosWorld(dt) {                 // boxes respawn, projectiles move, ha
         const lim = Math.abs(pr) + (out ? -0.4 : 0.4);
         if (out ? d > lim : d < lim) { const nx = dx / d, ny = dy / d, vn = h.vx * nx + h.vy * ny; h.vx -= 2 * vn * nx; h.vy -= 2 * vn * ny; h.x = px + nx * lim; h.y = py + ny * lim; }
       }
+      if (TRACK.roam && roamCell(h.x, h.y) === 2) { h.x -= h.vx * dt; h.y -= h.vy * dt; h.vx = -h.vx; h.vy = -h.vy; }
     } else if (h.type === 'tyre') {
       h.s += h.speed * dt; h.lat += clamp(-h.lat, -1.5 * TW * dt, 1.5 * TW * dt); h.roll += h.speed * dt / 0.45;
       const p = sToPoint(h.s, h.lat); h.x = p.x; h.y = p.y; h.alt = p.alt; h.h = p.h;
@@ -2041,7 +2087,7 @@ function startRace(rematch) {
   const keep = state !== 'menu' && solo && hotMode() && cars[0] && !cars[0].cpu && !cars[0].remote ? { session, c: cars[0] } : null;
   const hs = solo ? [makeCar(0)] : [makeCar(0), makeCar(1)];
   hs.forEach((h, k) => { if (prevCam[k]) h.camMode = prevCam[k]; });
-  const nCpu = NET.race || (solo && hotMode()) ? 0 : cfg.mode === 'battle' ? clamp(Math.max(cfg.cpu | 0, solo ? 1 : 0), 0, 5) : clamp(cfg.cpu | 0, 0, 5);
+  const nCpu = NET.race || (solo && hotMode()) ? 0 : cfg.mode === 'battle' ? clamp(Math.max(cfg.cpu | 0, solo && !TRACK.roam ? 1 : 0), 0, 5) : clamp(cfg.cpu | 0, 0, 5);
   let names = cup ? cup.names : CPU_NAMES.slice().sort(() => Math.random() - 0.5);
   const cpus = [];
   if (TRACK.jokes) {            // the local legends race at Chaves – unless one of them is at the wheel
@@ -2114,11 +2160,12 @@ function startRace(rematch) {
 // Race all six tracks in a row (Race or Chaos rules) for points; the same CPU drivers all cup long.
 const CUP_TRACKS = ['spa', 'rbr', 'monza', 'silverstone', 'algarve', 'monaco'], CUP_PTS = [10, 8, 6, 5, 4, 3, 2];
 let cup = null;          // { race, names, table: [{ id, name, col, cpu, pts, last, places }], done }
+const arenaId = () => cfg.arena === 'lirfx' ? 'lirfx' : 'arena';     // Battle: the round arena or Fiumicino airport
 const cupOn = () => cfg.cup && cfg.mode !== 'battle' && !(cfg.players === 1 && hotMode());
 function startFromMenu() {
   if (cfg.mode === 'battle') {                                           // battles are in the arena
     cup = null;
-    if (!TRACK.arena) { if (!namesReady()) return; document.getElementById('startBtn').textContent = 'Building arena…'; setTimeout(() => { loadTrackData('arena'); if (GFX) GFX.buildScene(); startRace(false); }, 30); return; }
+    if (TRACK.id !== arenaId()) { if (!namesReady()) return; document.getElementById('startBtn').textContent = 'Building arena…'; setTimeout(() => { loadTrackData(arenaId()); if (GFX) GFX.buildScene(); startRace(false); }, 30); return; }
     startRace(false); return;
   }
   if (cfg.players === 1 && cfg.mode === 'daily') {                       // make sure we're on today's track
@@ -2441,7 +2488,8 @@ function onKeyPress(code) {
 function physics(c, inp, dt, locked) {
   const near = nearestGlobal(c.x, c.y);
   const dn = near ? near.d : WALL;
-  const surf = dn < HALF_W ? SURF.track : dn < KERB ? SURF.kerb : dn < RUNOFF ? SURF.runoff : SURF.grass;
+  const surf = TRACK.roam && !(near && dn < KERB) ? (roamCell(c.x, c.y) === 0 ? SURF.runoff : SURF.track)    // free roam: any concrete is as good as the track
+    : dn < HALF_W ? SURF.track : dn < KERB ? SURF.kerb : dn < RUNOFF ? SURF.runoff : SURF.grass;
   c.surf = surf;
   const hw = TRACK.kart ? 0.6 : 0.95;                  // a wheel on a painted kerb (for the rumble sound)
   c.onKerb = !!(near && T.kerb[near.j] && dn + hw > HALF_W && dn - hw < KERB && !c.air);
@@ -2523,7 +2571,8 @@ function physics(c, inp, dt, locked) {
   c.wheelRot += vf * dt / 0.36;
 
   const nr = nearestGlobal(c.x, c.y);
-  if (!nr) { c.x = c.px; c.y = c.py; c.vx *= -0.2; c.vy *= -0.2; }
+  if (TRACK.roam) roamWall(c);
+  else if (!nr) { c.x = c.px; c.y = c.py; c.vx *= -0.2; c.vy *= -0.2; }
   else if (TRACK.arena) arenaWall(c);
   else if (TRACK.kart || TRACK.walls) kartWall(c);
   else if (nr.d > WALL - 1.1) {
@@ -2993,8 +3042,9 @@ function buildGfx() {
       idx.push(a, c, b, b, c, d);
     }
     mkMesh(pos, col, uv, idx, new THREE.MeshLambertMaterial(Object.assign({ vertexColors: true, map: noiseTex }, TRACK.airport || TRACK.lirf ? { polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 } : {})));   // airport: grass drawn behind the flat concrete (no flicker)
-    const fg = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshLambertMaterial({ color: th.ground }));
-    fg.rotation.x = -Math.PI / 2; fg.position.set((T.minX + T.maxX) / 2, TER.base - 0.3, (T.minY + T.maxY) / 2); scene.add(fg);
+    const MB = mapBox(), fs = Math.max(9000, MB.maxX - MB.minX + 6000, MB.maxY - MB.minY + 6000);
+    const fg = new THREE.Mesh(new THREE.PlaneGeometry(fs, fs), new THREE.MeshLambertMaterial({ color: th.ground }));
+    fg.rotation.x = -Math.PI / 2; fg.position.set((MB.minX + MB.maxX) / 2, TER.base - 0.3, (MB.minY + MB.maxY) / 2); scene.add(fg);
   }
   const N = T.N, X = T.X, Y = T.Y, NX = T.NX, NY = T.NY, HT = T.HT;
   // asphalt ribbon with white edge lines
@@ -3042,7 +3092,8 @@ function buildGfx() {
     mkMesh(pos, col, null, idx, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
   }
   // barriers: tyre wall + advertising boards, only where the physics wall is (street circuit: armco, an ad band and catch fencing)
-  if (TRACK.kart || TRACK.walls) {
+  if (TRACK.roam) { /* free roam: no barriers along the circuit */ }
+  else if (TRACK.kart || TRACK.walls) {
     const pos = [], col = [], idx = [], tyre = th.tyres || ['#d61f26', '#f4f4f4', '#1c1d20'], tall = !!TRACK.walls && !TRACK.kart, fp = [], fi = [];
     const ADS = ['#0b5d3b', '#f4f4f4', '#c8102e', '#1f4e8c', '#111318', '#d4a017'];
     for (let i = 0; i < N; i++) {
@@ -3164,7 +3215,7 @@ function buildGfx() {
     if (!TRACK.arena) scene.add(grp);           // (no start gantry in the arena)
   }
   // grandstand, pit building (F1 circuits only)
-  if (!TRACK.kart) {
+  if (!TRACK.kart && !TRACK.roam) {
     const p = sToPoint(0, 0), out = T.outSide;
     const reach = dir => { let d = 10; for (; d < 400; d += 10) { const q = sToPoint(dir * d, 0); if (Math.abs((q.x - p.x) * -Math.sin(p.h) + (q.y - p.y) * Math.cos(p.h)) > 3) break; } return d - 10; };
     const back = reach(-1), fwd = reach(1), mid = (fwd - back) / 2;
@@ -3579,7 +3630,7 @@ function buildGfx() {
   for (const k of keepers) scene.add(k);
   carMeshes = []; ghostMesh = null; chaosObjs = []; hazMesh = new Map(); skidHead = 0; skidCount = 0; skidGeo.setDrawRange(0, 0);
   planes = []; planeT = 1; taxiMesh = new Map(); if (!TRACK.airport) airportLights = []; if (!TRACK.jokes) { jokeAnims = []; rafaBoard = null; }
-  leisure = TRACK.leisure ? buildLeisure() : TRACK.monaco ? buildMonaco() : TRACK.arena ? buildArena() : TRACK.stunt ? buildStunt() : null;
+  leisure = TRACK.leisure ? buildLeisure() : TRACK.monaco ? buildMonaco() : TRACK.roam ? buildRoamWall() : TRACK.arena ? buildArena() : TRACK.stunt ? buildStunt() : null;
   airship = TRACK.airship && TRACK.schlossberg ? buildAirship() : null;
   demo.s = 0; demo.cam.station = -1; demo.cam.snap = true;
   }
@@ -3976,9 +4027,30 @@ function buildGfx() {
       const liv = rnd() < 0.15 ? AERO_LIVERIES[Math.floor(rnd() * AERO_LIVERIES.length)] : LIVERIES[Math.floor(rnd() * LIVERIES.length)];
       const m = makePlane(type, liv), back = P.len * 0.42;
       m.position.set(s.x - Math.cos(s.h) * back, P.r * 1.7, s.y - Math.sin(s.h) * back); m.rotation.y = -s.h; m.userData.strobe.visible = false; scene.add(m);
+      if (T.roam) {                             // free roam: the fuselage and the engines are solid (the wings are high enough to pass under)
+        const R = T.roam, ch = Math.cos(s.h), sh = Math.sin(s.h), cx = m.position.x, cy = m.position.z;
+        const solid = (lx, lz, rad) => {
+          const x = cx + lx * ch - lz * sh, y = cy + lx * sh + lz * ch;
+          for (let r = Math.floor((y - rad - R.y0) / R.C); r <= Math.floor((y + rad - R.y0) / R.C); r++) for (let c = Math.floor((x - rad - R.x0) / R.C); c <= Math.floor((x + rad - R.x0) / R.C); c++)
+            if (r >= 0 && c >= 0 && r < R.H && c < R.W && (R.x0 + (c + 0.5) * R.C - x) ** 2 + (R.y0 + (r + 0.5) * R.C - y) ** 2 <= rad * rad) R.g[r * R.W + c] = 2;
+        };
+        for (let a = -P.len * 0.5; a <= P.len * 0.44; a += 1) solid(a, 0, P.r * 0.9);
+        const half = P.span / 2, wx = P.len * 0.02;
+        for (const sd of [-1, 1]) for (const f of P.eng) solid(wx - Math.sin(P.sweep) * half * f + P.len * P.chord * 0.2, sd * half * f, P.r * 0.5 + 0.6);
+      }
     }
   }
 
+  // ---- Fiumicino free roam: the airfield's outer wall (concrete, an Aeroficial band along the top)
+  function buildRoamWall() {
+    const [x0, y0, x1, y1] = TRACK.roam.box, H = 4, wall = new THREE.MeshLambertMaterial({ color: '#c9ced4' }), band = new THREE.MeshLambertMaterial({ color: AERO.teal });
+    for (const [cx, cz, lx, lz] of [[(x0 + x1) / 2, y0 - 0.6, x1 - x0 + 2.4, 1.2], [(x0 + x1) / 2, y1 + 0.6, x1 - x0 + 2.4, 1.2], [x0 - 0.6, (y0 + y1) / 2, 1.2, y1 - y0], [x1 + 0.6, (y0 + y1) / 2, 1.2, y1 - y0]]) {
+      const gy = terrainHeight(cx, cz);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(lx, H, lz), wall); m.position.set(cx, gy + H / 2 - 0.3, cz); scene.add(m);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(lx + 0.1, 0.6, lz + 0.1), band); b.position.set(cx, gy + H - 0.6, cz); scene.add(b);
+    }
+    return [];
+  }
   // ---- the battle arena: the balloon monument, brick pillars, stands round the outside and floodlights
   function buildArena() {
     const anims = [], L = c => new THREE.MeshLambertMaterial({ color: c });
@@ -4783,9 +4855,22 @@ function buildGfx() {
   // --- cameras
   const tmp = V(0, 0, 0);
   function aimTV(cam, st, target, dt, aspect) {
-    const k = stationFor(target.s);
-    if (k !== st.station) { st.station = k; st.snap = true; }
-    const S = STATIONS[k];
+    let S;
+    if (TRACK.roam) {
+      const sp = Math.hypot(target.vx, target.vy), hx = sp > 3 ? target.vx / sp : Math.cos(target.h), hy = sp > 3 ? target.vy / sp : Math.sin(target.h);
+      const R = st.roam, d = R ? Math.hypot(R.x - target.x, R.z - target.y) : 1e9, behind = R && (R.x - target.x) * hx + (R.z - target.y) * hy < -15;
+      if (!R || d > 170 || d < 14 || (behind && d > 45)) {        // (and never right overhead)
+        const side = st.roamSide = -(st.roamSide || 1), ahead = 50 + sp * 1.3;
+        let x = target.x + hx * ahead - hy * side * 26, z = target.y + hy * ahead + hx * side * 26;
+        if (roamCell(x, z) === 2) { x = target.x - hy * side * 26; z = target.y + hx * side * 26; }
+        st.roam = { x, z, y: groundAt(x, z) + 6 + Math.random() * 6 }; st.snap = true; st.station = -1;
+      }
+      S = st.roam;
+    } else {
+      const k = stationFor(target.s);
+      if (k !== st.station) { st.station = k; st.snap = true; }
+      S = STATIONS[k];
+    }
     cam.position.set(S.x, S.y, S.z);
     tmp.set(target.x + target.vx * 0.12, target.alt + 0.9, target.y + target.vy * 0.12);
     if (st.snap) st.look.copy(tmp); else st.look.lerp(tmp, 1 - Math.exp(-dt * 9));
@@ -4957,7 +5042,7 @@ function drawHud(vp, c) {
   txt(isHot() ? 'TT' : 'P' + pos, 47, 63, F(800, 34), c.col.c === '#d4dae0' ? '#111' : '#fff', 'center');
   txt(c.name.toUpperCase(), 92, 38, F(700, 15));
   const lapNo = Math.min(cfg.laps, c.lapsDone + 1);
-  if (isBattle()) txt(c.out ? 'OUT – ALL BALLOONS POPPED' : '🎈'.repeat(Math.max(0, c.balloons)) + `   ${cars.filter(o => !o.out).length} LEFT`, 92, 60, F(600, 14), c.out ? '#ff6b6b' : '#c8ccd2');
+  if (isBattle()) txt(c.out ? 'OUT – ALL BALLOONS POPPED' : roamFree() ? '✈ FIUMICINO AIRPORT' : '🎈'.repeat(Math.max(0, c.balloons)) + `   ${cars.filter(o => !o.out).length} LEFT`, 92, 60, F(600, 14), c.out ? '#ff6b6b' : '#c8ccd2');
   else txt(isHot() ? (isDaily() ? dailyNow.cond.icon + ' DAILY · ' : '') + (stuntRun() ? (c.timing ? 'TIME ATTACK' : 'GET READY') : c.timing ? 'HOT LAP ' + (c.lapsDone + 1) : 'OUT LAP') : c.finished ? 'FINISHED' : `LAP ${state === 'countdown' ? 1 : lapNo}/${cfg.laps}` + (cars.length > 2 ? `  ·  P${pos}/${cars.length}` : ''), 92, 60, F(600, 14), '#c8ccd2');
   if (c.penalty) txt('+' + c.penalty + 's PEN', 256, 60, F(800, 12), '#ff5050', 'right');
   else if (c.warnings) txt('⚠ ' + c.warnings + '/3', 256, 60, F(700, 12), YELLOW, 'right');
@@ -4968,10 +5053,10 @@ function drawHud(vp, c) {
   if (state !== 'countdown') {
     const x = w - 14 - 220;
     panel(x, 14, 220, 118);
-    const cur = isBattle() ? Math.max(0, BATTLE_T - (state === 'race' ? simTime - raceStart : 0)) : c.finished ? c.finishTime : c.timing ? simTime - c.lapStart : null;
+    const cur = isBattle() ? (roamFree() ? (state === 'race' ? simTime - raceStart : 0) : Math.max(0, battleLen() - (state === 'race' ? simTime - raceStart : 0))) : c.finished ? c.finishTime : c.timing ? simTime - c.lapStart : null;
     const inv = c.lapInvalid && !c.finished;
     const nxt = c.nextInv && isHot();                  // hot lap: the next lap is already deleted (track limits late in this one)
-    txt(isBattle() ? 'TIME LEFT' : c.finished ? 'TOTAL' : inv && nxt ? 'INVALID ×2' : inv ? 'INVALID' : nxt ? 'NEXT LAP ✕' : 'TIME', x + 14, 42, F(600, 12), inv || nxt ? '#ff6b6b' : '#9aa1ab');
+    txt(isBattle() ? (roamFree() ? 'FREE ROAM' : 'TIME LEFT') : c.finished ? 'TOTAL' : inv && nxt ? 'INVALID ×2' : inv ? 'INVALID' : nxt ? 'NEXT LAP ✕' : 'TIME', x + 14, 42, F(600, 12), inv || nxt ? '#ff6b6b' : '#9aa1ab');
     txt(fmt(cur), x + 206, 44, F(700, 22), inv ? '#ff8a8a' : '#fff', 'right');
     txt(c.lastInvalid ? 'LAST ✕' : 'LAST', x + 14, 70, F(600, 12), c.lastInvalid ? '#ff6b6b' : '#9aa1ab');
     txt(fmt(c.last), x + 206, 70, F(600, 16), c.lastInvalid ? '#ff8a8a' : '#ddd', 'right');
@@ -5149,11 +5234,12 @@ function drawLights() {
 }
 
 function drawMinimap(x, y, size) {
-  const bw = T.maxX - T.minX, bh = T.maxY - T.minY, s = size / Math.max(bw, bh);
+  const B = mapBox(), bw = B.maxX - B.minX, bh = B.maxY - B.minY, s = size / Math.max(bw, bh);
   panel(x - 10, y - 10, bw * s + 20, bh * s + 20, 10);
   ctx.save();
-  ctx.translate(x - T.minX * s, y - T.minY * s); ctx.scale(s, s);
+  ctx.translate(x - B.minX * s, y - B.minY * s); ctx.scale(s, s);
   ctx.lineJoin = 'round';
+  if (T.roam) { ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fill(T.roam.paths, 'evenodd'); }
   ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 4.5 / s; ctx.stroke(T.full);
   const p0 = sToPoint(0, 0);
   ctx.fillStyle = '#e10600'; ctx.beginPath(); ctx.arc(p0.x, p0.y, 4 / s, 0, 7); ctx.fill();
@@ -5191,7 +5277,7 @@ function render(dt) {
   if (!isSolo()) { if (W >= H) ctx.fillRect(W / 2 - 1, 0, 2, H); else ctx.fillRect(0, H / 2 - 1, W, 2); }
   if ((!isHot() || stuntRun()) && (state === 'countdown' || (state === 'race' && simTime - raceStart < 1.2))) drawLights();
   const ms = clamp(Math.min(W, H) * 0.2, 120, 190);
-  const bw = T.maxX - T.minX, bh = T.maxY - T.minY, k = ms / Math.max(bw, bh);
+  const MB = mapBox(), bw = MB.maxX - MB.minX, bh = MB.maxY - MB.minY, k = ms / Math.max(bw, bh);
   if (isSolo() && TOUCH) drawMinimap(W - bw * k * 0.6 - 16, 150, ms * 0.6);      // phones: small, top right (the pedals are bottom right)
   else if (isSolo()) drawMinimap(W - bw * k - 22, H - bh * k - 22, ms);
   else if (W >= H) drawMinimap(W / 2 - bw * k / 2, H - bh * k - 22, ms);
@@ -5533,7 +5619,7 @@ function refreshMenu() {
   }
   record = getRecord(TRACK.id, cfg.handling);
   document.getElementById('trackTitle').textContent = TRACK.title;
-  document.getElementById('trackSub').innerHTML = `${TRACK.full} · ${TRACK.place} · ${TRACK.km} · ${TRACK.turns} turns` + (TRACK.credit ? `<br><small style="opacity:.6">${TRACK.credit}</small>` : '');
+  document.getElementById('trackSub').innerHTML = `${TRACK.full} · ${TRACK.place} · ${TRACK.km}${TRACK.arena ? '' : ` · ${TRACK.turns} turns`}` + (TRACK.credit ? `<br><small style="opacity:.6">${TRACK.credit}</small>` : '');
   document.getElementById('drsTip').textContent = TRACK.drsText;
   document.getElementById('recLine').innerHTML = (dailyMenu ? 'Best today: ' : 'Track record: ') + (record ? `<b>${fmt(record.t)}</b> ${esc(record.name)}` : '–')
     + (TRACK.stunt && !dailyMenu ? '<br>Medals: ' + medalTimes(TRACK.id).map(m => `${m.ic} <b>${fmt(m.t)}</b>`).join(' · ') + ((k => k < 9 ? ` · yours: ${MEDALS[k].ic}` : '')(store.get('medal.' + TRACK.id, 9))) : '');
@@ -5592,9 +5678,11 @@ function refreshMenu() {
   seg('modeSeg', soloMenu ? [['race', 'Race'], ['hot', 'Hot lap'], ['daily', '📅 Daily'], ['chaos', 'Chaos'], ['battle', '🎈 Battle']] : [['race', 'Race'], ['chaos', 'Chaos'], ['battle', '🎈 Battle']],
     !soloMenu && hotMode() ? 'race' : cfg.mode, v => { cfg.mode = v; store.set('mode', v); });
   const solo = soloMenu, hot = solo && hotMode(), chaos = cfg.mode === 'chaos', daily = solo && cfg.mode === 'daily', battle = cfg.mode === 'battle';
-  if (battle && !TRACK.arena && !refreshMenu.loading) {                  // Battle: show the arena
+  seg('arenaSeg', [['arena', '🎈 Arena'], ['lirfx', '✈ Fiumicino airport']], arenaId(), v => { cfg.arena = v; store.set('arena', v); });
+  document.getElementById('arenaOpt').style.display = battle ? '' : 'none';
+  if (battle && TRACK.id !== arenaId() && !refreshMenu.loading) {        // Battle: show the arena
     refreshMenu.loading = true; document.getElementById('startBtn').textContent = 'Building arena…';
-    setTimeout(() => { loadTrackData('arena'); if (GFX) GFX.buildScene(); cars = []; refreshMenu.loading = false; refreshMenu(); }, 30);
+    setTimeout(() => { loadTrackData(arenaId()); if (GFX) GFX.buildScene(); cars = []; refreshMenu.loading = false; refreshMenu(); }, 30);
   } else if (!battle && TRACK.arena && !refreshMenu.loading && !daily) {  // left Battle: back to your track
     refreshMenu.loading = true;
     setTimeout(() => { loadTrackData(store.get('track', 'spa')); if (GFX) GFX.buildScene(); cars = []; refreshMenu.loading = false; refreshMenu(); }, 30);
@@ -5604,7 +5692,10 @@ function refreshMenu() {
   document.getElementById('lapsOpt').style.display = hot || battle ? 'none' : '';
   document.getElementById('ghostOpt').style.display = hot ? '' : 'none';
   const top = boardFor(D.track, D.key).slice(0, 3);
-  document.getElementById('ghostInfo').innerHTML = battle
+  document.getElementById('ghostInfo').innerHTML = battle && arenaId() === 'lirfx'
+    ? '✈ <b>Fiumicino airport</b>: the whole airfield is yours – both runways, the taxiways, the aprons round the terminals and the grass in between, with the wall right out past the ends of the runways. The buildings are solid. ' +
+      (cfg.cpu ? `A balloon battle against ${cfg.cpu} CPU driver${cfg.cpu > 1 ? 's' : ''}: 3 balloons each, ? boxes all over the airfield, 5 minutes.` : 'With <b>CPU 0</b> it\'s free roam – no clock, just drive (Esc to stop). Add CPU drivers for a balloon battle.')
+    : battle
     ? '🎈 <b>Battle arena</b>: everyone starts with 3 balloons. Grab the <span style="color:#ffb347">? boxes</span> and fire items with your boost key – an oil slick, a loose tyre, a brick wall, or ramming someone while your turbo is on pops one of their balloons. Lose all three and you\'re out; the last car with balloons wins (or the most balloons after 3 minutes). Add CPU drivers to fill the arena.'
     : daily
     ? `📅 <b>Daily challenge</b> – <b style="color:#fff">${esc(TRACKS[D.track].title)}</b> with ${D.cond.icon} <b style="color:#ffd23f">${D.cond.name}</b>: ${D.cond.desc}. ` +
@@ -5632,9 +5723,10 @@ function drawMenuMap() {
   const c = document.getElementById('menuMap'), dpr = window.devicePixelRatio || 1;
   const cw = 250, chh = 190; c.width = cw * dpr; c.height = chh * dpr;
   const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, cw, chh);
-  const bw = T.maxX - T.minX, bh = T.maxY - T.minY, s = Math.min((cw - 30) / bw, (chh - 20) / bh);
-  const ox = (cw - bw * s) / 2 - T.minX * s, oy = (chh - bh * s) / 2 - T.minY * s;
+  const B = mapBox(), bw = B.maxX - B.minX, bh = B.maxY - B.minY, s = Math.min((cw - 30) / bw, (chh - 20) / bh);
+  const ox = (cw - bw * s) / 2 - B.minX * s, oy = (chh - bh * s) / 2 - B.minY * s;
   g.save(); g.translate(ox, oy); g.scale(s, s); g.lineJoin = 'round';
+  if (T.roam) { g.fillStyle = 'rgba(255,255,255,.28)'; g.fill(T.roam.paths, 'evenodd'); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1.5 / s; g.strokeRect(B.minX, B.minY, bw, bh); }
   g.strokeStyle = '#e10600'; g.lineWidth = 9 / s; g.stroke(T.full);
   g.strokeStyle = '#fff'; g.lineWidth = 3.5 / s; g.stroke(T.full);
   if (TRACK.stunt) {
@@ -5790,6 +5882,7 @@ const BATTLE_T = 180;                         // seconds; then the most balloons
 const ARENA_R = 36 + 39.2;                    // the outer wall (ring radius + wall distance)
 // the central balloon monument and four brick pillars: [x, y, radius]; the outer wall as [0, 0, -R]
 function arenaObstacles() {
+  if (TRACK.roam) return [];                  // (Fiumicino: the buildings and the outer wall are in the roam grid)
   const o = [[0, 0, 6.5]];
   for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; o.push([Math.cos(a) * 45, Math.sin(a) * 45, 3.6]); }
   o.push([0, 0, -ARENA_R]);
@@ -5810,11 +5903,13 @@ function arenaWall(c) {
   }
 }
 function placeArena(c, slot, n) {            // evenly round the arena, all heading the same way round
+  if (TRACK.roam) return placeCar(c, slot);   // Fiumicino: on the grid on runway 25
   const a = slot / n * 2 * Math.PI + 0.3, r = 58;
   c.x = Math.cos(a) * r; c.y = Math.sin(a) * r; c.h = a + Math.PI / 2; c.alt = 0; c.prog = 0;
   const g = nearestGlobal(c.x, c.y); c.ti = g ? g.j : 0; c.s = T.S[c.ti];
 }
 function arenaProps() {                       // item boxes in two rings, boost pads, and two jump ramps
+  if (TRACK.roam) return roamProps();
   boxes = []; pads = []; ramps = [];
   const box = (x, y) => boxes.push({ s: 0, lat: 0, x, y, alt: 0, active: true, respawn: 0, spin: Math.random() * 6 });
   for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; box(Math.cos(a) * 20, Math.sin(a) * 20); }
@@ -5822,6 +5917,47 @@ function arenaProps() {                       // item boxes in two rings, boost 
   for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, x = Math.cos(a) * 32, y = Math.sin(a) * 32, g = nearestGlobal(x, y); pads.push({ s: 0, x, y, h: a + Math.PI / 2, alt: 0, i: g ? g.j : 0 }); }
   for (const a of [Math.PI * 0.75, Math.PI * 1.75]) { const x = Math.cos(a) * 58, y = Math.sin(a) * 58, g = nearestGlobal(x, y); ramps.push({ s: 0, x, y, h: a + Math.PI / 2, alt: 0, i: g ? g.j : 0 }); }
 }
+// Fiumicino free roam: the circuit's boxes, pads and ramps, plus rows of boxes out on the aprons and runways
+function roamProps() {
+  placeBoxes(); placePads(); placeRamps();
+  const rnd = mulberry(23), [x0, y0, x1, y1] = TRACK.roam.box;
+  for (let k = 0, n = 0; k < 6000 && n < 60; k++) {
+    const x = x0 + 200 + rnd() * (x1 - x0 - 400), y = y0 + 200 + rnd() * (y1 - y0 - 400);
+    if ([-8, 0, 8].some(dx => [-8, 0, 8].some(dy => roamCell(x + dx, y + dy) !== 1))) continue;
+    if (boxes.some(b => (b.x - x) ** 2 + (b.y - y) ** 2 < 150 * 150)) continue;
+    for (const d of [-5, 0, 5]) boxes.push({ s: 0, lat: 0, x: x + d, y, alt: groundAt(x + d, y), active: true, respawn: 0, spin: rnd() * 6 });
+    n++;
+  }
+}
+// Fiumicino free roam: buildings and the outer wall – bounce off like any wall
+function roamWall(c) {
+  const ch = Math.cos(c.h), sh = Math.sin(c.h), w = VEH.halfW;
+  const pts = [[VEH.front, 0], [VEH.rear, 0], [0, 0], [0, w], [0, -w], [VEH.front, w], [VEH.front, -w]];
+  const hit = () => pts.find(([a, b]) => roamCell(c.x + ch * a - sh * b, c.y + sh * a + ch * b) === 2);
+  const q = hit(); if (!q) return;
+  const C = T.roam.C, x = c.x + ch * q[0] - sh * q[1], y = c.y + sh * q[0] + ch * q[1];
+  let gx = 0, gy = 0;                         // the way out: away from the solid cells round the contact point
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (roamCell(x + dx * C, y + dy * C) === 2) { gx -= dx; gy -= dy; }
+  let l = Math.hypot(gx, gy);
+  if (l < 1e-6) { gx = c.px - c.x; gy = c.py - c.y; l = Math.hypot(gx, gy) || 1; }
+  const nx = gx / l, ny = gy / l;
+  c.x = c.px; c.y = c.py;
+  for (let k = 0; k < 16 && hit(); k++) { c.x += nx * 0.5; c.y += ny * 0.5; }
+  const vn = c.vx * nx + c.vy * ny;
+  if (vn < 0) {
+    c.vx -= 1.3 * vn * nx; c.vy -= 1.3 * vn * ny; c.vx *= 0.8; c.vy *= 0.8;
+    if (vn < -2.5) { c.shake = Math.min(1, -vn / 20); AU.thud(-vn / 30); for (let k = 0; k < Math.min(24, -vn * 2); k++) spark(x, y, c.alt + 0.4); }
+  }
+}
+// CPU in free roam: feel ahead for buildings and the outer wall, and turn towards the clearer side
+function roamSteer(c, ang, v) {
+  const look = 10 + v * 0.8;
+  const free = a => { for (let d = 4; d <= look; d += 3) if (roamCell(c.x + Math.cos(c.h + a) * d, c.y + Math.sin(c.h + a) * d) === 2) return d; return Infinity; };
+  if (free(clamp(ang, -0.6, 0.6)) === Infinity) return ang;
+  return free(0.8) >= free(-0.8) ? 1.4 : -1.4;
+}
+const battleLen = () => TRACK.roam ? 300 : BATTLE_T;           // the airfield is big: five minutes
+const roamFree = () => !!TRACK.roam && cars.length === 1;      // alone at the airport: just drive, no clock
 function popBalloon(c, by) {
   if (!isBattle() || c.out || c.popT > 0 || state !== 'race') return;
   c.balloons--; c.popT = 1.6; c.ghost = Math.max(c.ghost, 1.6);        // a moment's mercy after a pop
@@ -5834,8 +5970,8 @@ function popBalloon(c, by) {
   humans().forEach(h => { if (h !== c && !h.out) say(h, c.name.toUpperCase() + ' IS OUT', '#ffd23f', 1.8); });
 }
 function battleStep(dt) {
-  const alive = cars.filter(c => !c.out), left = BATTLE_T - (simTime - raceStart);
-  if (resultsAt) return;
+  const alive = cars.filter(c => !c.out), left = battleLen() - (simTime - raceStart);
+  if (resultsAt || roamFree()) return;
   const humansOut = humans().every(h => h.out);
   if (alive.length <= 1 || left <= 0 || humansOut) {
     resultsAt = simTime + 2.8;
@@ -5868,7 +6004,8 @@ function battleCpu(c) {
   }
   // the outer wall: turn back in
   const r = Math.hypot(c.x, c.y);
-  if (r > ARENA_R - 9 && (c.x * c.vx + c.y * c.vy) / (r || 1) > 2) ang = wrap(Math.atan2(-c.y, -c.x) - c.h) * 0.8 + ang * 0.2;
+  if (TRACK.roam) ang = roamSteer(c, ang, v);
+  else if (r > ARENA_R - 9 && (c.x * c.vx + c.y * c.vy) / (r || 1) > 2) ang = wrap(Math.atan2(-c.y, -c.x) - c.h) * 0.8 + ang * 0.2;
   const steer = clamp(ang * 2.6, -1, 1), sharp = Math.abs(ang) > 1.7;
   // items
   let boost = false;
@@ -5898,7 +6035,7 @@ function showBattleResults() {
   });
   document.getElementById('resTable').innerHTML = html;
   document.getElementById('resTitle').innerHTML = 'BATTLE <span>RESULT</span>';
-  document.getElementById('resSub').textContent = `Battle arena · ${win.name} wins with ${win.out ? 'the longest survival' : win.balloons + ' balloon' + (win.balloons > 1 ? 's' : '') + ' left'}!`;
+  document.getElementById('resSub').textContent = `${TRACK.roam ? 'Fiumicino airport' : 'Battle arena'} · ${win.name} wins with ${win.out ? 'the longest survival' : win.balloons + ' balloon' + (win.balloons > 1 ? 's' : '') + ' left'}!`;
   document.getElementById('resBanner').textContent = `Most pops: ${[...cars].sort((a, b) => (b.hits || 0) - (a.hits || 0))[0].name} (${Math.max(...cars.map(c => c.hits || 0))})`;
   const grid = document.getElementById('resGrid'); grid.classList.remove('cup');
   document.getElementById('raceHead').style.display = 'none'; document.getElementById('cupBox').innerHTML = ''; document.getElementById('podium').innerHTML = '';
