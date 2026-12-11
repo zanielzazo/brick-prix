@@ -2103,8 +2103,10 @@ function placeHot(c) {
     if (z && T.L - T.S[z.b] < 700 * KS) sT = T.S[z.b];
     else { const lt = T.labels.filter(l => l.ref && T.S[l.i] < T.L - 60 * KS).sort((p, q) => T.S[q.i] - T.S[p.i])[0]; sT = lt ? T.S[lt.i] : exitS; }
     const K = q => Math.abs(T.K[sToPoint(q, 0).i]);
-    let e = sT;                // back to where that corner starts to bend, then onto the straight before it (past one more bend if that
-    for (let n = 0; n < 4; n++) {   // straight is too short) – never start on a curve
+    s0 = sT - 90 * KS;         // 90 m before that corner's slowest point, if that's on a straight bit (Spa, Red Bull Ring, Monza, Monaco)
+    let bent = false; for (let q = -30; q <= 30; q += 2) if (K(s0 + q) >= 0.004) bent = true;
+    let e = sT;                // otherwise back to where that corner starts to bend, then onto the straight before it (past one more bend
+    if (bent) for (let n = 0; n < 4; n++) {   // if that straight is too short) – never start on a curve
       while (K(e) >= 0.004 && e > sT - 800) e -= 2;
       let len = 0; while (len < 300 && K(e - len - 2) < 0.004) len += 2;
       if (len >= 50 || n === 3) { s0 = e - clamp(len - 15, 20, 80); break; }
