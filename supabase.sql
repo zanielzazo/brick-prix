@@ -226,3 +226,41 @@ alter table public.lap_records add constraint plausible_lap check (
     when 'ks4'         then 21000
     when 'ks5'         then 21000
   end) * (case when handling like 'd%' then 0.7 else 1 end));
+
+-- Added later: the reversed circuits (11 Dec 2026), the six F1 circuits driven the other way round (track ids 'spa_r',
+-- 'rbr_r', 'monza_r', 'silverstone_r', 'algarve_r', 'monaco_r'). Allows their laps and sets their minimums. Same daily rule.
+alter table public.lap_records drop constraint if exists lap_records_track_check;
+alter table public.lap_records add constraint lap_records_track_check
+  check (track in ('algarve', 'spa', 'monza', 'rbr', 'silverstone', 'chaves', 'graz', 'lowg', 'monaco', 'lirf',
+    'spa_r', 'rbr_r', 'monza_r', 'silverstone_r', 'algarve_r', 'monaco_r',
+    'st1', 'st2', 'st3', 'st4', 'st5', 'ks1', 'ks2', 'ks3', 'ks4', 'ks5'));
+alter table public.lap_records drop constraint if exists plausible_lap;
+alter table public.lap_records add constraint plausible_lap check (
+  lap_ms <= 400000 and lap_ms >= (case track
+    when 'algarve'       then 70000
+    when 'spa'           then 91000
+    when 'monza'         then 70000
+    when 'rbr'           then 55000
+    when 'silverstone'   then 79000
+    when 'chaves'        then 22000
+    when 'graz'          then 15000
+    when 'lowg'          then 35000
+    when 'monaco'        then 55000
+    when 'lirf'          then 70000
+    when 'spa_r'         then 90000
+    when 'rbr_r'         then 55000
+    when 'monza_r'       then 70000
+    when 'silverstone_r' then 78000
+    when 'algarve_r'     then 70000
+    when 'monaco_r'      then 60000
+    when 'st1'           then 20000
+    when 'st2'           then 23000
+    when 'st3'           then 20000
+    when 'st4'           then 17000
+    when 'st5'           then 22000
+    when 'ks1'           then 20000
+    when 'ks2'           then 22000
+    when 'ks3'           then 23000
+    when 'ks4'           then 21000
+    when 'ks5'           then 21000
+  end) * (case when handling like 'd%' then 0.7 else 1 end));
