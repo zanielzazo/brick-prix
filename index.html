@@ -215,6 +215,7 @@
         <div class="opt">Track <div class="seg" id="trackSeg"></div></div>
         <div class="opt">Karts <div class="seg" id="kartSeg"></div></div>
         <div class="opt">Stunt <div class="seg" id="stuntSeg"></div></div>
+        <div class="opt" id="dirOpt">Direction <div class="seg" id="dirSeg"></div></div>
         <div class="opt" id="arenaOpt">Arena <div class="seg" id="arenaSeg"></div></div>
         <div class="opt" id="lapsOpt">Laps <div class="seg" id="lapsSeg"></div></div>
         <div class="opt">Camera <div class="seg" id="camSeg"></div></div>
@@ -663,13 +664,24 @@ const TRACKS = {
     { sky: '#f2b48e', fog: '#f1cdb0', hemiGround: '#6a4a5a', grass: ['#45703a', '#4c783f'], outerNear: '#5a7a42', outerFar: '#9a7a55', ground: '#5f7445' }),
 };
 // Fiumicino airport for 🎈 Battle: the whole airfield to drive round – runways, taxiways, aprons and the grass between
-// (the buildings are solid) – inside an outer wall well beyond the ends of the runways. The circuit is still painted
-// on, and the grid is on runway 25. With no CPU drivers it's free roam (no clock).
+// (the buildings are solid) – inside an outer wall well beyond the ends of the runways. Just the airfield: the circuit's
+// centreline is only used inside (the grid on runway 25, the TV cameras' bookkeeping), never drawn. With no CPU drivers it's
+// free roam (no clock).
 TRACKS.lirfx = Object.assign({}, TRACKS.lirf, {
   id: 'lirfx', title: 'FIUMICINO AIRPORT', full: 'Roma Fiumicino – the whole airfield', place: 'Free roam · balloon battles', km: '4.4 × 7.4 km', turns: 0, recordKey: 'record.lirfx',
   arena: true, roam: { box: [-2250, -3650, 2150, 3780] }, walls: false, labels: [], drs: [], drsText: 'no DRS at the airport',
   theme: Object.assign({}, TRACKS.lirf.theme, { fogFar: 4200, margin: 600 }),
 });
+// Reversed circuits: the same road the other way round, from the same start line (all the F1 circuits but Fiumicino).
+// buildTrack turns the centreline round (def.rev); the DRS zones, heights and turn numbers follow, and loadTrackData
+// turns Monaco's tunnel and harbour round. Hot lap: on the straight into the line (hotLine).
+const REV_TRACKS = ['spa', 'rbr', 'monza', 'silverstone', 'algarve', 'monaco'];
+for (const id of REV_TRACKS) {
+  const B = TRACKS[id];
+  TRACKS[id + '_r'] = Object.assign({}, B, { id: id + '_r', rev: id, title: B.title + ' REVERSED', full: B.full + ' – reversed', recordKey: 'record.' + id + '_r',
+    hot: null, hotLine: true, drsText: 'cross the detection line before a DRS zone' });
+}
+const baseOf = id => (TRACKS[id] && TRACKS[id].rev) || id;      // spa_r → spa
 // ---- Stunt tracks: short generated circuits for time attack, Trackmania-style. Seeded, so everyone gets the same five:
 // a loop of straights and tight corners between walls, then boost pads, big jump ramps, ice or dirt patches, hills,
 // two checkpoints (stuntSurfaces / stuntProps) and medal times to beat. Raced in karts.
@@ -705,7 +717,7 @@ const PURPLE = '#b65cff', GREEN = '#2bd96b', YELLOW = '#ffd23f';
 const CAM_MODES = ['onboard', 'rear', 'tv'];
 const CAM_NAMES = { onboard: 'ONBOARD', rear: 'REAR CAM', tv: 'TV CAMERA' };
 const TRACK_ORDER = ['spa', 'rbr', 'monza', 'silverstone', 'algarve', 'monaco', 'lirf', 'chaves', 'graz', 'lowg', 'ks1', 'ks2', 'ks3', 'ks4', 'ks5'];
-const TRACK_SHORT = { lirf: 'Fiumicino', ks1: 'Brickyard', ks2: 'Icebox', ks3: 'Dust Bowl', ks4: 'Rollercoaster', ks5: 'Boost Alley', monaco: 'Monaco', algarve: 'Algarve', spa: 'Spa', monza: 'Monza', rbr: 'Red Bull Ring', silverstone: 'Silverstone', chaves: 'Chaves', graz: 'Graz', lowg: 'Graz Airport' };
+const TRACK_SHORT = { spa_r: 'Spa ↺', rbr_r: 'Red Bull Ring ↺', monza_r: 'Monza ↺', silverstone_r: 'Silverstone ↺', algarve_r: 'Algarve ↺', monaco_r: 'Monaco ↺', lirf: 'Fiumicino', ks1: 'Brickyard', ks2: 'Icebox', ks3: 'Dust Bowl', ks4: 'Rollercoaster', ks5: 'Boost Alley', monaco: 'Monaco', algarve: 'Algarve', spa: 'Spa', monza: 'Monza', rbr: 'Red Bull Ring', silverstone: 'Silverstone', chaves: 'Chaves', graz: 'Graz', lowg: 'Graz Airport' };
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -730,6 +742,11 @@ function loadTrackData(id) {
   TW = HALF_W / 7.5; KS = TRACK.kart ? 0.6 : 1;
   VEH = TRACK.kart ? KART : F1_CAR;
   T = buildTrack(TRACK);
+  if (TRACK.rev) {             // reversed: ranges along the lap run the other way (s → L − s), and the sea is on the right
+    const B = TRACKS[TRACK.rev];
+    if (B.tunnel) TRACK.tunnel = [T.L - B.tunnel[1], T.L - B.tunnel[0]];
+    if (B.sea) TRACK.sea = { ...B.sea, from: T.L - B.sea.to, to: T.L - B.sea.from, off: -B.sea.off, far: B.sea.far.slice().reverse() };
+  }
   if (TRACK.kart) { T.wallW = buildWalls(); TRACK.turns = T.labels.length; }
   else if (TRACK.walls) T.wallW = buildWalls();          // street circuit: barriers at the edge of the road everywhere
   if (TRACK.stunt) { TRACK.turns = T.labels.length; TRACK.km = (T.L / 1000).toFixed(2) + ' km'; }
@@ -746,6 +763,13 @@ function loadTrackData(id) {
   if (TRACK.tunnel) STATIONS = tunnelStations(STATIONS);
   T.zg = TRACK.stunt ? stuntSurfaces() : null;            // stunt: grip of the ice / dirt patches, per sample
   T.boards = brakeBoards();
+  if (TRACK.rev) T.drs.forEach(z => {          // reversed: keep each DRS zone on its straight – from the corner exit to just before the braking
+    const len = ((z.to - z.from) % T.L + T.L) % T.L, K = q => Math.abs(T.K[sToPoint(z.from + q, 0).i]), V = q => T.vProf[sToPoint(z.from + q, 0).i];
+    let a = 0; while (a < len && K(a) > 0.006) a += 5;
+    let b = a; while (b + 5 < len && K(b + 5) < 0.006 && V(b + 5) >= V(b) - 0.05) b += 5;
+    z.len = b - 20 - a; z.to = (z.from + b - 20) % T.L; z.from = (z.from + a) % T.L;
+  });
+  if (TRACK.rev) { T.drs = T.drs.filter(z => z.len >= 200); TRACK.drsText = T.drs.length ? 'cross the detection line before a DRS zone' : 'no DRS zone this way round'; }
   if (TRACK.kart || TRACK.stunt || TRACK.roam) T.boards = [];
   T.roam = TRACK.roam ? roamGrid() : null;          // no 150/100/50 boards on a 600 m kart track (or a stunt track)
   if (TRACK.stunt) stuntProps();
@@ -801,7 +825,7 @@ function seaPoly(def) {
   const pts = [];
   for (let s = def.from; s <= def.to; s += 12) {
     const p = sToPoint(s, 0), x = p.x - T.NX[p.i] * def.off, y = p.y - T.NY[p.i] * def.off, g = nearestGlobal(x, y);
-    if (g && g.d < def.off - 6) continue;           // too close to another part of the track
+    if (g && g.d < Math.abs(def.off) - 6) continue;           // too close to another part of the track
     pts.push([x, y]);
   }
   return pts.concat(def.far);
@@ -817,8 +841,9 @@ function tunnelStations(st) {
   }
   const n = Math.ceil((b - a) / 140), len = (b - a) / n;
   for (let k = 0; k < n; k++) {
-    const from = a + k * len, to = from + len, p = sToPoint(to - 12, 0), w = T.wallW ? T.wallW[1][p.i] : WALL;
-    const q = sToPoint(to - 12, w - 1.3);
+    const sd = TRACK.rev ? -1 : 1;            // (the same wall whichever way round)
+    const from = a + k * len, to = from + len, p = sToPoint(to - 12, 0), w = T.wallW ? T.wallW[sd > 0 ? 1 : 0][p.i] : WALL;
+    const q = sToPoint(to - 12, sd * (w - 1.3));
     out.push({ x: q.x, z: q.y, y: q.alt + 4.4, from, to, noTower: true });
   }
   out.forEach((c, i) => { c.id = i + 1; });
@@ -930,6 +955,7 @@ function buildTrack(def) {
     pts = q;
   }
   const nearestIdx = (pt, arr) => { let bi = 0, bd = 1e18; arr.forEach((p, i) => { const dd = (p[0] - pt[0]) ** 2 + (p[1] - pt[1]) ** 2; if (dd < bd) { bd = dd; bi = i; } }); return bi; };
+  if (def.rev) pts.reverse();                     // a reversed circuit: the same road the other way round
   const si = nearestIdx(def.startLine, pts);
   pts = pts.slice(si).concat(pts.slice(0, si));
 
@@ -1003,8 +1029,14 @@ function buildTrack(def) {
       tr.tightest = tight;
     }
   }
-  const at = ([name, off]) => ((sOf(def.pts[name]) + off) % Ltot + Ltot) % Ltot;
-  tr.drs = def.drs.map(z => ({ det: at(z.det), from: at(z.from), to: at(z.to) }));
+  if (def.rev) tr.labels.forEach(l => { if (/^\d+$/.test(l.ref)) l.ref = String(def.turns + 1 - +l.ref); });   // reversed: T1 is the old last turn
+  const wrapL = v => (v % Ltot + Ltot) % Ltot;
+  const at = ([name, off]) => wrapL(sOf(def.pts[name]) + (def.rev ? -off : off));     // (offsets were measured the forward way)
+  tr.drs = def.drs.map(z => {
+    if (!def.rev) return { det: at(z.det), from: at(z.from), to: at(z.to) };
+    const fr = at(z.from), to = at(z.to), lead = wrapL(at(z.det) - fr);   // reversed: the zone runs from its old end to its old start,
+    return { det: wrapL(to - lead), from: to, to: fr };                    // with the detection line the same distance before it
+  });
 
   // elevation profile
   const keys = [[0, def.startH]];
@@ -1088,8 +1120,9 @@ function buildTerrainHeights() {
     let h = hs / ws
       + (4 * Math.sin(x * 0.011 + 1.3) * Math.sin(z * 0.009) + 2.5 * Math.sin(x * 0.023 + 2) * Math.cos(z * 0.019 + 0.7)) * smooth(50, 200, dmin) * (th.bumps ?? 1)
       + smooth(180, 520, dmin) * (th.hills ?? 22);
-    const g = nearestGlobal(x, z);
+    const g = TRACK.roam ? null : nearestGlobal(x, z);      // (free roam: no circuit in the ground)
     const k = iz * nx + ix;
+    if (TRACK.roam) zone[k] = 1;
     if (g) {
       const th = T.HT[g.j] + (T.HT[(g.j + 1) % T.N] - T.HT[g.j]) * g.t;
       const t = smooth(WALL + 2, WALL + 12, g.d);
@@ -1121,6 +1154,7 @@ function terrainHeight(x, z) {
   return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz;
 }
 function groundAt(x, z) {
+  if (TRACK.roam) return terrainHeight(x, z);
   const g = nearestGlobal(x, z);
   if (g && g.d < WALL + 1) return T.HT[g.j] + (T.HT[(g.j + 1) % T.N] - T.HT[g.j]) * g.t + (g.d < RUNOFF ? 0.02 : 0);
   return terrainHeight(x, z);
@@ -1431,7 +1465,7 @@ const online = { ok: false, rows: [], tried: false, err: '' };   // online laps 
 let gridFlip = Math.random() < 0.5;
 const cfg = {
   laps: store.get('laps', 3), cam: (v => v === 'chase' ? 'rear' : v)(store.get('cam3d', 'onboard')),   // old 'chase' setting → rear cam
-  players: store.get('players', 2), mode: store.get('mode', 'race'), cpu: store.get('cpu', 3), cpuLevel: store.get('cpuLevel', 'medium'), handling: 'f1',   // the only handling (Arcade was removed); still the key for records and ghosts
+  dir: store.get('dir', 'fwd'), players: store.get('players', 2), mode: store.get('mode', 'race'), cpu: store.get('cpu', 3), cpuLevel: store.get('cpuLevel', 'medium'), handling: 'f1',   // the only handling (Arcade was removed); still the key for records and ghosts
   ghost: (v => v === true ? 'record' : v === false ? 'off' : v)(store.get('ghost', 'record')),   // old on/off setting → record/off
   names: store.get('names', ['Player 1', 'Player 2']), colors: store.get('colors', [0, 3]), cup: store.get('cup', false), arena: store.get('arena', 'arena'),
 };
@@ -2048,6 +2082,11 @@ function placeHot(c) {
     for (let d = 0; d < 80 && Math.abs(T.K[i]) > 0.02; d++) i = (i + 1) % T.N;
     s0 = T.S[i] + 1;
   }
+  if (TRACK.hotLine) {         // reversed circuits: on the straight into the line, a little after the last corner (300 m out at most)
+    let d = 0;
+    while (d < 900 && Math.abs(T.K[sToPoint(-d, 0).i]) < 0.006) d += 5;
+    s0 = T.L - clamp(d - 40, 100, 300);
+  }
   const at = TRACK.hot && T.labels.find(l => l.ref === TRACK.hot[0]);
   if (at) s0 = T.S[at.i] + TRACK.hot[1];   // hand-placed: metres from a corner (negative = before it)
   const p = sToPoint(s0, 0), v = (T.vProf ? T.vProf[p.i] : 40) * 0.95 * (TRACK.hot?.[2] ?? 1);
@@ -2488,11 +2527,11 @@ function onKeyPress(code) {
 function physics(c, inp, dt, locked) {
   const near = nearestGlobal(c.x, c.y);
   const dn = near ? near.d : WALL;
-  const surf = TRACK.roam && !(near && dn < KERB) ? (roamCell(c.x, c.y) === 0 ? SURF.runoff : SURF.track)    // free roam: any concrete is as good as the track
+  const surf = TRACK.roam ? (roamCell(c.x, c.y) === 0 ? SURF.runoff : SURF.track)    // free roam: any concrete is as good as a track; grass is slower
     : dn < HALF_W ? SURF.track : dn < KERB ? SURF.kerb : dn < RUNOFF ? SURF.runoff : SURF.grass;
   c.surf = surf;
   const hw = TRACK.kart ? 0.6 : 0.95;                  // a wheel on a painted kerb (for the rumble sound)
-  c.onKerb = !!(near && T.kerb[near.j] && dn + hw > HALF_W && dn - hw < KERB && !c.air);
+  c.onKerb = !TRACK.roam && !!(near && T.kerb[near.j] && dn + hw > HALF_W && dn - hw < KERB && !c.air);
 
   if (inp.analog) c.steer += (inp.steer - c.steer) * Math.min(1, dt * 16);
   else {
@@ -3048,7 +3087,7 @@ function buildGfx() {
   }
   const N = T.N, X = T.X, Y = T.Y, NX = T.NX, NY = T.NY, HT = T.HT;
   // asphalt ribbon with white edge lines
-  {
+  if (!TRACK.roam) {
     const offs = [-HALF_W, -HALF_W + 0.25, HALF_W - 0.25, HALF_W], pos = [], col = [], uv = [], idx = [];
     for (let i = 0; i < N; i++) {
       offs.forEach((o, c) => { pos.push(X[i] + NX[i] * o, HT[i] + 0.03, Y[i] + NY[i] * o); uv.push(o / 6, T.S[i] / 6); colorArr(col, c === 0 || c === 3 ? '#f2f2f2' : '#4a4e55'); });
@@ -3057,7 +3096,7 @@ function buildGfx() {
     mkMesh(pos, col, uv, idx, new THREE.MeshLambertMaterial({ vertexColors: true, map: noiseTex, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   }
   // run-off (clipped where another part of the track is close)
-  {
+  if (!TRACK.roam) {
     const pos = [], col = [], uv = [], idx = [];
     const widths = [];
     for (let i = 0; i < N; i++) {
@@ -3076,7 +3115,7 @@ function buildGfx() {
     mkMesh(pos, col, uv, idx, new THREE.MeshLambertMaterial({ vertexColors: true, map: noiseTex, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   }
   // kerbs
-  {
+  if (!TRACK.roam) {
     const pos = [], col = [], idx = [];
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
@@ -3619,7 +3658,7 @@ function buildGfx() {
   {
     const mat = new THREE.MeshLambertMaterial({ color: '#c9ccd1' });
     STATIONS.forEach(s => {
-      if (s.noTower) return;
+      if (s.noTower || TRACK.roam) return;
       // tower sits just behind/below the lens so it never blocks its own shot
       const gy = terrainHeight(s.x, s.z), h = Math.max(1, s.y - gy - 3);
       const p = nearestGlobal(s.x, s.z), bx = p ? Math.sign(s.x - p.px) * 0.8 : 0, bz = p ? Math.sign(s.z - p.py) * 0.8 : 0;
@@ -4221,10 +4260,11 @@ function buildGfx() {
       }
     }
     // the hotel built over the tunnel's first stretch
-    if (TRACK.tunnel) for (const s0 of [ta + 50, ta + 135]) {
-      const p = sToPoint(s0, 0), i = p.i, w = T.wallW[1][i], ry = -Math.atan2(T.TY[i], T.TX[i]);
-      addBox('#f3ecdf', 80, 18, 28, X[i] + NX[i] * (w - 6), HT[i] + 6.4 + 9, Y[i] + NY[i] * (w - 6), ry);
-      placed.push({ x: X[i] + NX[i] * (w - 6), y: Y[i] + NY[i] * (w - 6), r: 40 });
+    const hs = TRACK.rev ? -1 : 1;             // reversed Monaco: the same building, so the other side and the other end of the tunnel
+    if (TRACK.tunnel) for (const s0 of TRACK.rev ? [tb - 50, tb - 135] : [ta + 50, ta + 135]) {
+      const p = sToPoint(s0, 0), i = p.i, w = T.wallW[hs > 0 ? 1 : 0][i], ry = -Math.atan2(T.TY[i], T.TX[i]);
+      addBox('#f3ecdf', 80, 18, 28, X[i] + NX[i] * hs * (w - 6), HT[i] + 6.4 + 9, Y[i] + NY[i] * hs * (w - 6), ry);
+      placed.push({ x: X[i] + NX[i] * hs * (w - 6), y: Y[i] + NY[i] * hs * (w - 6), r: 40 });
     }
     // rows of apartment blocks, taller further up the hill
     const RINGS = [[4, 14, 12, 32], [22, 18, 18, 46], [46, 26, 24, 62], [82, 34, 30, 84]];   // offset past the wall, step, min/max height
@@ -4234,7 +4274,7 @@ function buildGfx() {
         if (inTunnel(i)) continue;
         const seaSide = TRACK.sea && sAt > TRACK.sea.from - 20 && sAt < TRACK.sea.to + 20;     // harbour side: quays and yachts, no blocks
         for (const sd of [-1, 1]) {
-          if (sd < 0 && seaSide) continue;
+          if (sd * Math.sign(TRACK.sea ? TRACK.sea.off : 1) < 0 && seaSide) continue;
           const w = 10 + rnd() * 16, d = 10 + rnd() * 12, o = (T.wallW ? T.wallW[sd > 0 ? 1 : 0][i] : WALL) + off + d / 2 + rnd() * 4;
           const x = X[i] + NX[i] * sd * o, y = Y[i] + NY[i] * sd * o, h = h0 + rnd() * (h1 - h0);
           building(x, y, w, d, h, ry + (rnd() - 0.5) * 0.15, PAL[Math.floor(rnd() * PAL.length)]);
@@ -5240,9 +5280,11 @@ function drawMinimap(x, y, size) {
   ctx.translate(x - B.minX * s, y - B.minY * s); ctx.scale(s, s);
   ctx.lineJoin = 'round';
   if (T.roam) { ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fill(T.roam.paths, 'evenodd'); }
-  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 4.5 / s; ctx.stroke(T.full);
-  const p0 = sToPoint(0, 0);
-  ctx.fillStyle = '#e10600'; ctx.beginPath(); ctx.arc(p0.x, p0.y, 4 / s, 0, 7); ctx.fill();
+  if (!T.roam) {
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 4.5 / s; ctx.stroke(T.full);
+    const p0 = sToPoint(0, 0);
+    ctx.fillStyle = '#e10600'; ctx.beginPath(); ctx.arc(p0.x, p0.y, 4 / s, 0, 7); ctx.fill();
+  }
   for (const c of [...cars].reverse()) {
     ctx.fillStyle = c.col.c; ctx.strokeStyle = '#000'; ctx.lineWidth = 2 / s;
     ctx.beginPath(); ctx.arc(c.x, c.y, 6 / s, 0, 7); ctx.fill(); ctx.stroke();
@@ -5656,6 +5698,7 @@ function refreshMenu() {
   const hotMenu = cfg.players === 1 && hotMode();
   const pickTrack = v => {
     cfg.cup = v === 'cup'; store.set('cup', cfg.cup);
+    if (v !== 'cup' && cfg.dir === 'rev' && TRACKS[v + '_r']) v += '_r';   // keep the direction you picked
     if (v === 'cup' || v === TRACK.id) return;
     store.set('track', v);
     document.getElementById('startBtn').textContent = 'Building track…';
@@ -5666,7 +5709,8 @@ function refreshMenu() {
       refreshMenu();
     }, 30);
   };
-  seg('trackSeg', TRACK_ORDER.filter(id => !TRACKS[id].kart && !TRACKS[id].stunt).map(id => [id, TRACK_SHORT[id]]).concat(hotMenu ? [] : [['cup', '🏆 Cup']]), cupOn() ? 'cup' : TRACK.id, pickTrack);
+  seg('trackSeg', TRACK_ORDER.filter(id => !TRACKS[id].kart && !TRACKS[id].stunt).map(id => [id, TRACK_SHORT[id]]).concat(hotMenu ? [] : [['cup', '🏆 Cup']]), cupOn() ? 'cup' : baseOf(TRACK.id), pickTrack);
+  seg('dirSeg', [['fwd', 'Normal'], ['rev', '↺ Reversed']], TRACK.rev ? 'rev' : 'fwd', v => { cfg.dir = v; store.set('dir', v); pickTrack(baseOf(TRACK.id)); });
   seg('kartSeg', TRACK_ORDER.filter(id => TRACKS[id].kart && !TRACKS[id].stunt).map(id => [id, TRACK_SHORT[id]]), cupOn() ? null : TRACK.id, pickTrack);
   seg('stuntSeg', TRACK_ORDER.filter(id => TRACKS[id].stunt).map(id => { const m = store.get('medal.' + id, 9); return [id, (MEDALS[m] ? MEDALS[m].ic + ' ' : '') + TRACK_SHORT[id]]; }), cupOn() ? null : TRACK.id, pickTrack);
   if (cupOn()) {
@@ -5688,12 +5732,13 @@ function refreshMenu() {
     setTimeout(() => { loadTrackData(store.get('track', 'spa')); if (GFX) GFX.buildScene(); cars = []; refreshMenu.loading = false; refreshMenu(); }, 30);
   }
   for (const id of ['trackSeg', 'kartSeg', 'stuntSeg']) document.getElementById(id).parentElement.style.display = daily || battle ? 'none' : '';
+  document.getElementById('dirOpt').style.display = daily || battle || cupOn() || !TRACKS[baseOf(TRACK.id) + '_r'] ? 'none' : '';
   document.getElementById('modeOpt').style.display = '';
   document.getElementById('lapsOpt').style.display = hot || battle ? 'none' : '';
   document.getElementById('ghostOpt').style.display = hot ? '' : 'none';
   const top = boardFor(D.track, D.key).slice(0, 3);
   document.getElementById('ghostInfo').innerHTML = battle && arenaId() === 'lirfx'
-    ? '✈ <b>Fiumicino airport</b>: the whole airfield is yours – both runways, the taxiways, the aprons round the terminals and the grass in between, with the wall right out past the ends of the runways. The buildings are solid. ' +
+    ? '✈ <b>Fiumicino airport</b>: the whole airfield is yours – all three runways, the taxiways, the aprons round the terminals and the grass in between, with the wall right out past the ends of the runways. The buildings are solid. ' +
       (cfg.cpu ? `A balloon battle against ${cfg.cpu} CPU driver${cfg.cpu > 1 ? 's' : ''}: 3 balloons each, ? boxes all over the airfield, 5 minutes.` : 'With <b>CPU 0</b> it\'s free roam – no clock, just drive (Esc to stop). Add CPU drivers for a balloon battle.')
     : battle
     ? '🎈 <b>Battle arena</b>: everyone starts with 3 balloons. Grab the <span style="color:#ffb347">? boxes</span> and fire items with your boost key – an oil slick, a loose tyre, a brick wall, or ramming someone while your turbo is on pops one of their balloons. Lose all three and you\'re out; the last car with balloons wins (or the most balloons after 3 minutes). Add CPU drivers to fill the arena.'
@@ -5727,8 +5772,10 @@ function drawMenuMap() {
   const ox = (cw - bw * s) / 2 - B.minX * s, oy = (chh - bh * s) / 2 - B.minY * s;
   g.save(); g.translate(ox, oy); g.scale(s, s); g.lineJoin = 'round';
   if (T.roam) { g.fillStyle = 'rgba(255,255,255,.28)'; g.fill(T.roam.paths, 'evenodd'); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1.5 / s; g.strokeRect(B.minX, B.minY, bw, bh); }
-  g.strokeStyle = '#e10600'; g.lineWidth = 9 / s; g.stroke(T.full);
-  g.strokeStyle = '#fff'; g.lineWidth = 3.5 / s; g.stroke(T.full);
+  if (!T.roam) {
+    g.strokeStyle = '#e10600'; g.lineWidth = 9 / s; g.stroke(T.full);
+    g.strokeStyle = '#fff'; g.lineWidth = 3.5 / s; g.stroke(T.full);
+  }
   if (TRACK.stunt) {
     for (const z of T.surf) { g.strokeStyle = z.type === 'ice' ? '#8fdcff' : '#b8864f'; g.lineWidth = 6 / s; g.beginPath(); for (let q = z.from; q <= z.to; q += 4) { const p = sToPoint(q, 0); q === z.from ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y); } g.stroke(); }
     for (const [list, col] of [[T.sPads, '#41c6ba'], [T.sRamps, '#ffd23f']]) for (const o of list) { g.fillStyle = col; g.beginPath(); g.arc(o.x, o.y, 4.5 / s, 0, 7); g.fill(); }
@@ -5782,7 +5829,10 @@ function showRecords() {
   tabs.innerHTML = '';
   { const b = document.createElement('button'); b.textContent = '📅 Today'; if (recTab === 'daily') b.className = 'sel'; b.onclick = () => { recTab = 'daily'; showRecords(); }; tabs.appendChild(b); }
   let karts = false;
-  for (const id of TRACK_ORDER) {
+  for (const id of TRACK_ORDER.concat(REV_TRACKS.map(b => b + '_r'))) {
+    if (id === REV_TRACKS[0] + '_r') {   // the reversed circuits: a row of their own
+      const br = document.createElement('span'); br.style.cssText = 'flex-basis:100%;height:0'; tabs.appendChild(br);
+    }
     if (TRACKS[id].kart && !karts) {                                // kart (and stunt) tracks always start the second row
       karts = true; const br = document.createElement('span'); br.style.cssText = 'flex-basis:100%;height:0'; tabs.appendChild(br);
     }
@@ -5917,14 +5967,24 @@ function arenaProps() {                       // item boxes in two rings, boost 
   for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, x = Math.cos(a) * 32, y = Math.sin(a) * 32, g = nearestGlobal(x, y); pads.push({ s: 0, x, y, h: a + Math.PI / 2, alt: 0, i: g ? g.j : 0 }); }
   for (const a of [Math.PI * 0.75, Math.PI * 1.75]) { const x = Math.cos(a) * 58, y = Math.sin(a) * 58, g = nearestGlobal(x, y); ramps.push({ s: 0, x, y, h: a + Math.PI / 2, alt: 0, i: g ? g.j : 0 }); }
 }
-// Fiumicino free roam: the circuit's boxes, pads and ramps, plus rows of boxes out on the aprons and runways
+// Fiumicino free roam: rows of item boxes out on the aprons and runways; boost pads and jump ramps down each runway
 function roamProps() {
-  placeBoxes(); placePads(); placeRamps();
+  boxes = []; pads = []; ramps = [];
+  for (const r of LIRF.rw) {                    // each runway's axis (principal direction of its outline) and length
+    const P = lirfDec(r[0]), n = P.length;
+    const mx = P.reduce((a, q) => a + q[0], 0) / n, my = P.reduce((a, q) => a + q[1], 0) / n;
+    let sxx = 0, syy = 0, sxy = 0; for (const [x, y] of P) { sxx += (x - mx) ** 2; syy += (y - my) ** 2; sxy += (x - mx) * (y - my); }
+    const h = 0.5 * Math.atan2(2 * sxy, sxx - syy), ux = Math.cos(h), uy = Math.sin(h);
+    let lo = Infinity, hi = -Infinity; for (const [x, y] of P) { const t = (x - mx) * ux + (y - my) * uy; lo = Math.min(lo, t); hi = Math.max(hi, t); }
+    const at = f => { const t = lo + (hi - lo) * f; return [mx + ux * t, my + uy * t]; };
+    [[0.15, h], [0.4, h + Math.PI], [0.6, h], [0.85, h + Math.PI]].forEach(([f, hh]) => { const [x, y] = at(f); pads.push({ s: 0, x, y, h: hh, alt: groundAt(x, y) }); });
+    for (const [f, hh] of [[0.3, h], [0.72, h + Math.PI]]) { const [x, y] = at(f); ramps.push({ s: 0, x, y, h: hh, alt: groundAt(x, y), i: 0 }); }
+  }
   const rnd = mulberry(23), [x0, y0, x1, y1] = TRACK.roam.box;
-  for (let k = 0, n = 0; k < 6000 && n < 60; k++) {
+  for (let k = 0, n = 0; k < 8000 && n < 80; k++) {
     const x = x0 + 200 + rnd() * (x1 - x0 - 400), y = y0 + 200 + rnd() * (y1 - y0 - 400);
     if ([-8, 0, 8].some(dx => [-8, 0, 8].some(dy => roamCell(x + dx, y + dy) !== 1))) continue;
-    if (boxes.some(b => (b.x - x) ** 2 + (b.y - y) ** 2 < 150 * 150)) continue;
+    if (boxes.some(b => (b.x - x) ** 2 + (b.y - y) ** 2 < 140 * 140) || ramps.concat(pads).some(q => (q.x - x) ** 2 + (q.y - y) ** 2 < 40 * 40)) continue;
     for (const d of [-5, 0, 5]) boxes.push({ s: 0, lat: 0, x: x + d, y, alt: groundAt(x + d, y), active: true, respawn: 0, spin: rnd() * 6 });
     n++;
   }
