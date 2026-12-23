@@ -629,6 +629,7 @@ const TRACKS = {
         ['RAFA', 'O IRMÃO AINDA ESTÁ À FRENTE', '#5cd0ff'],
       ],
       crash: ['AQUI O FILIPE BATEU', 'E AQUI. E AQUI TAMBÉM.', '#ff6fa3'],
+      mega: ['HUGO LAURA', 'ETERNO P2'],        // the giant billboard ahead of the grid
     },
     drsText: 'no DRS on the kart track', dims: { half: 3.6, kerb: 4.4, runoff: 5.4, wall: 7.2, sp: 1 },
     theme: { sky: '#9cc4ea', fog: '#c4d6e6', fogNear: 180, fogFar: 950, hemiGround: '#5a6b3a', grass: ['#4f8a3a', '#57923f'], outerNear: '#5f8a42', outerFar: '#8a8a55', ground: '#6f7f45', trees: 'broadleaf', treeCount: 170, hills: 0, bumps: 0.5, margin: 220 },
@@ -1183,13 +1184,29 @@ function leisureSpots() {
   if (sp.schloss) sp.zones.push([sp.schloss, 165]);
   return sp;
 }
+// Chaves: where the giant billboard stands – ahead of the grid and to the right, so the start gantry and its lights don't
+// cover it, 30 m clear of the circuit and turned towards the grid
+function megaSpot() {
+  const p = sToPoint(-10, 0), h = p.h + 0.64, ux = Math.cos(h), uy = Math.sin(h);
+  let d = 40, near = 0;
+  for (; d < 400; d += 2) {
+    near = Infinity; for (let i = 0; i < T.N; i++) near = Math.min(near, Math.hypot(T.X[i] - p.x - ux * d, T.Y[i] - p.y - uy * d));
+    if (near >= 30) break;
+  }
+  return { x: p.x + ux * d, y: p.y + uy * d, x0: p.x, y0: p.y, ux, uy, d };
+}
 function makeTrees() {
+  const mega = TRACK.jokes && TRACK.jokes.mega ? megaSpot() : null;
   const rnd = mulberry(7), trees = [], max = TRACK.theme.treeCount;
   const spots = TRACK.leisure || TRACK.schlossberg ? leisureSpots() : null, zones = spots ? spots.zones : [], views = spots ? spots.views : [];
   for (let n = 0; n < max * 9 && trees.length < max; n++) {
     const x = T.minX - 330 + rnd() * (T.maxX - T.minX + 660), y = T.minY - 330 + rnd() * (T.maxY - T.minY + 660);
     if (nearestGlobal(x, y) || zones.some(([[zx, zy], r]) => (x - zx) ** 2 + (y - zy) ** 2 < r * r)) continue;
     if (T.sea && inPoly(x, y, T.sea)) continue;     // no trees in the sea
+    if (mega) {                                     // nor in front of the giant billboard
+      const a = (x - mega.x0) * mega.ux + (y - mega.y0) * mega.uy, b = Math.abs((y - mega.y0) * mega.ux - (x - mega.x0) * mega.uy);
+      if (a > 0 && a < mega.d + 8 && b < 45) continue;
+    }
     if (views.some(([vx, vy]) => { const ux = vx - spots.c[0], uy = vy - spots.c[1], t = clamp(((x - spots.c[0]) * ux + (y - spots.c[1]) * uy) / (ux * ux + uy * uy), 0, 1);
       return Math.hypot(x - spots.c[0] - ux * t, y - spots.c[1] - uy * t) < 45; })) continue;
     trees.push({ x, y, r: 2.5 + rnd() * 3.5, t: rnd() });
@@ -3405,6 +3422,26 @@ function buildGfx() {
     if (J.crash && T.tightest) {
       const l = T.tightest, si = l.side > 0 ? 1 : 0, q = clearAt(l.i, si, 0.8, 0) || clearAt(l.i, si, 0.8, 0);
       sign(J.crash, q.x, q.z, HT[l.i], 4.2);
+    }
+    // the giant billboard: 36 x 18 m on steel legs, facing the grid, the same on the back
+    if (J.mega) {
+      const M = megaSpot(), W = 36, H = 18, y0 = 6, gy = groundAt(M.x, M.y);
+      const tex = canvasTex(2048, 1024, (g, w, h) => {
+        const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#1b2430'); bg.addColorStop(1, '#0b0f15');
+        g.fillStyle = bg; g.fillRect(0, 0, w, h);
+        g.strokeStyle = '#c9d1da'; g.lineWidth = 28; g.strokeRect(34, 34, w - 68, h - 68);
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillStyle = '#ffffff'; g.font = '900 300px Segoe UI, Arial, sans-serif'; g.fillText(J.mega[0], w / 2, h * 0.31, w - 200);
+        g.fillStyle = '#dfe6ee'; g.fillRect(110, h * 0.53, w - 220, h * 0.36);                    // silver plate: second place
+        g.fillStyle = '#10151c'; g.font = '900 320px Segoe UI, Arial, sans-serif'; g.fillText(J.mega[1], w / 2, h * 0.72, w - 280);
+      });
+      const grp = new THREE.Group(); grp.position.set(M.x, gy, M.y); grp.rotation.y = Math.atan2(-M.ux, -M.uy); scene.add(grp);   // +z faces the grid
+      const steel = new THREE.MeshLambertMaterial({ color: '#4a525c' }), face = new THREE.MeshBasicMaterial({ map: tex, fog: true });
+      const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); grp.add(m); return m; };
+      add(new THREE.BoxGeometry(W + 1, H + 1, 0.8), steel, 0, y0 + H / 2, 0);
+      add(new THREE.PlaneGeometry(W, H), face, 0, y0 + H / 2, 0.45);
+      add(new THREE.PlaneGeometry(W, H), face, 0, y0 + H / 2, -0.45).rotation.y = Math.PI;
+      for (const x of [-W * 0.36, 0, W * 0.36]) add(new THREE.BoxGeometry(1.1, y0 + 1, 1.1), steel, x, y0 / 2 - 0.5, 0);
     }
     // podium by the start straight: Zazo on top, Hugo second, Filipe… not on it
     for (let back = 18; back < 60; back += 2) {
