@@ -74,7 +74,7 @@ Press **T** (or 📈 Telemetry on the pause or results screen) for the lap telem
 
 **On a phone or tablet** (landscape): drag the left pad to steer (or tap TILT and tilt the phone), GAS and BRAKE bottom right, ERS/item above them, camera and pause at the top. Starting a race goes full screen.
 
-You can also use gamepads (right trigger to accelerate, left trigger to brake, stick to steer, Y for the camera). Esc pauses and M mutes. In Hot lap, R restarts the run (your session's best lap, sectors and last lap stay until you go back to the menu) and G switches the ghost (record / my best / off).
+You can also use gamepads (right trigger to accelerate, left trigger to brake, stick to steer, Y for the camera). Esc pauses and M mutes. In Hot lap, R restarts the run (your last lap stays until you go back to the menu) and G switches the ghost (record / my best / off). In Hot lap, the best time, the sector colours and the delta all compare with the lap you're chasing: the track record by default, your own all-time best with the ghost off. Sectors are purple when faster than that lap, green when faster than your own best lap, yellow otherwise.
 
 ## Race rules
 

@@ -2074,6 +2074,17 @@ function pickGhost() {
   else if (cfg.ghost === 'player') ghostShow = pickG && pickG.key === pickKey(pickNow()) ? pickG : null;
   else ghostShow = recGhost && ghost ? (ghost.t < recGhost.t ? ghost : recGhost) : (recGhost || ghost);
 }
+// Hot lap: the lap that BEST, the sector colours and the live delta all compare with – the ghost you're chasing
+// (the track record, unless you pick another), or your own all-time best when there's none.
+const hotRef = () => ghostShow && ghostShow.tr ? ghostShow : ghost;
+const isRecRef = r => !!r && (r === recGhost || (r === ghost && !!recGhost && cfg.ghost === 'record'));     // (yours, once it beats the record)
+function sectorOf(g, k) {                 // sector time of a stored lap, from its time at every 10 m
+  if (g && g.sec && g.sec[k] != null) return g.sec[k];      // (your own laps keep the exact times)
+  if (!g || !g.tr) return null;
+  const at = q => { const f = q * T.L / 30, a = Math.floor(f), u = g.tr[a], v = g.tr[a + 1]; return u != null && v != null ? u + (v - u) * (f - a) : null; };
+  const t0 = k ? at(k) : 0, t1 = k < 2 ? at(k + 1) : g.t;
+  return t0 != null && t1 != null ? t1 - t0 : null;
+}
 function loadRecordGhost() {
   const req = ++ghostReq, track = TRACK.id, handling = cfg.handling;
   recState = 'loading';
@@ -2954,6 +2965,8 @@ function sectorDone(c, k, t) {
   let col = YELLOW;
   if (t < c.bestSec[k]) { c.bestSec[k] = t; col = GREEN; }
   if (t < session.bestSec[k]) { session.bestSec[k] = t; col = PURPLE; }
+  const ref = isHot() ? sectorOf(hotRef(), k) : null;      // hot lap: purple beats the record's sector, green your own best lap's
+  if (ref != null) { const own = sectorOf(ghost, k); col = t < ref ? PURPLE : own != null && t < own ? GREEN : YELLOW; }
   c.curSec[k] = { t, col };
 }
 function lapDone(c) {
@@ -2966,7 +2979,7 @@ function lapDone(c) {
   if (!invalid && lt < refT) {
     c.bestTrace = c.curTrace;
     if (isHot() && c.gRec && c.gRec.length > 10) {
-      ghost = { t: lt, s: c.gRec, tr: c.curTrace };
+      ghost = { t: lt, s: c.gRec, tr: c.curTrace, sec: c.curSec.map(q => q.t) };
       store.set(ghostKey(), ghost);
       ghost.name = 'Your best'; pickGhost();
     }
@@ -2981,7 +2994,10 @@ function lapDone(c) {
   const run = stuntRun();
   if (invalid) {}
   else if (run) say(c, pb ? 'PERSONAL BEST  ' + fmt(lt) : fmt(lt) + '   ' + fmtGap(lt - c.best), pb ? GREEN : '#ff9b9b', 3);
-  else if (lt < session.bestLap) {
+  else if (isHot()) {                                          // against your all-time best, not just this session's
+    if (lt < session.bestLap) { session.bestLap = lt; session.bestBy = c.id; }
+    if (lt < refT) say(c, 'PERSONAL BEST  ' + fmt(lt), GREEN, 2.2);
+  } else if (lt < session.bestLap) {
     session.bestLap = lt; session.bestBy = c.id;
     if (c.lapsDone > 1 || cars.every(o => o.lapsDone <= 1)) say(c, 'FASTEST LAP  ' + fmt(lt), PURPLE, 2.6);
   } else if (pb) say(c, 'PERSONAL BEST  ' + fmt(lt), GREEN, 2.2);
@@ -5167,8 +5183,9 @@ function drawHud(vp, c) {
     txt(fmt(cur), x + 206, 44, F(700, 22), inv ? '#ff8a8a' : '#fff', 'right');
     txt(c.lastInvalid ? 'LAST ✕' : 'LAST', x + 14, 70, F(600, 12), c.lastInvalid ? '#ff6b6b' : '#9aa1ab');
     txt(fmt(c.last), x + 206, 70, F(600, 16), c.lastInvalid ? '#ff8a8a' : '#ddd', 'right');
-    txt('BEST', x + 14, 94, F(600, 12), '#9aa1ab');
-    txt(fmt(c.best), x + 206, 94, F(700, 16), c.best === session.bestLap && isFinite(c.best) ? PURPLE : '#ddd', 'right');
+    const hr = isHot() ? hotRef() : null, bt = hr ? hr.t : c.best;      // hot lap: the lap the delta runs against
+    txt(isRecRef(hr) ? 'RECORD' : hr && hr === pickG ? 'GHOST' : 'BEST', x + 14, 94, F(600, 12), '#9aa1ab');
+    txt(fmt(bt), x + 206, 94, F(700, 16), (hr ? isRecRef(hr) : bt === session.bestLap && isFinite(bt)) ? PURPLE : '#ddd', 'right');
     const secs = c.lastSecT > 0 ? c.lastSec : c.curSec;
     for (let k = 0; k < 3; k++) {
       const s = secs && secs[k];
